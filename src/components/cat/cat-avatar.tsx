@@ -4,7 +4,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useShare
 
 import { CatBase } from '@/components/cat/cat-base';
 import { CosmeticLayer } from '@/components/cat/cosmetic-layer';
-import { ANCHORS, CAT_BOX, SLOTS, Z_ORDER, type ArtSpec, type Equipped, type KagenekoMode, type Slot } from '@/constants/cosmetics';
+import { ANCHORS, CAT_BOX, SLOTS, Z_ORDER, type ArtSpec, type Equipped, type KagenekoEmotion, type KagenekoMode, type Slot } from '@/constants/cosmetics';
 import { RIVE_AVAILABLE } from '@/lib/rive-available';
 
 // The only door to Rive. kageneko-view is required, never imported, and only
@@ -26,6 +26,8 @@ export type CatAvatarProps = {
   preview?: { slot: Slot; art: ArtSpec } | null;
   /** Rive cat only: what the cat is doing. Defaults to idle. */
   mode?: KagenekoMode;
+  /** Rive cat only: a looping emotion. */
+  emotion?: KagenekoEmotion;
   /** Rive cat only: bump to play the pet reaction. */
   petKey?: number;
   /** Rive cat only: cap the frame rate. */
@@ -124,7 +126,7 @@ function SlotLayer({ slot, art, tryOn }: { slot: Slot; art: ArtSpec | null; tryO
  * The only prop surface of the cat. A later Rive cat takes the same props.
  * Layers draw in Z_ORDER inside a CAT_BOX that is scaled to `size`.
  */
-export function CatAvatar({ size, equipped, preview, mode, petKey, frameRate, gaze }: CatAvatarProps) {
+export function CatAvatar({ size, equipped, preview, mode, emotion, petKey, frameRate, gaze }: CatAvatarProps) {
   const [riveFailed, setRiveFailed] = useState(false);
   const scale = size / CAT_BOX.w;
   const h = CAT_BOX.h * scale;
@@ -135,6 +137,7 @@ export function CatAvatar({ size, equipped, preview, mode, petKey, frameRate, ga
           size={size}
           equipped={preview ? { ...equipped, [preview.slot]: preview.art } : equipped}
           mode={mode ?? 'idle'}
+          emotion={emotion}
           petKey={petKey}
           frameRate={frameRate}
           gaze={gaze}

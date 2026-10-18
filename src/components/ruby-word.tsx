@@ -48,6 +48,12 @@ type Props = {
   /** Multiplies every font size and line height of the word (the active line
    * shrinks to fit two rows, see `fitScale`). Defaults to 1. */
   scale?: number;
+  /** The furigana's resting colour. Defaults to the dim ink. */
+  rubyColor?: string;
+  /** The colour a lit word and its furigana fade to. Defaults to the Japanese accent. */
+  litColor?: string;
+  /** The furigana's font weight. Defaults to the style's own. */
+  rubyWeight?: '600' | '700';
 };
 
 /**
@@ -84,6 +90,9 @@ export const RubyWord = memo(function RubyWord({
   concealed = false,
   big = false,
   scale = 1,
+  rubyColor,
+  litColor,
+  rubyWeight,
 }: Props) {
   const sc = Number.isFinite(scale) && scale > 0 ? scale : 1;
   const baseSize = useMemo(
@@ -111,8 +120,8 @@ export const RubyWord = memo(function RubyWord({
   const inGrammar = grammar && !concealed;
   // The lilac is the base the karaoke ink fades from and back to, so the mark
   // survives the highlight passing over it.
-  const baseInk = useWordInk(lit, index, inGrammar ? GRAMMAR_LILAC : dimmed ? tide.textDim : tide.text);
-  const rubyInk = useWordInk(lit, index, tide.textDim);
+  const baseInk = useWordInk(lit, index, inGrammar ? GRAMMAR_LILAC : dimmed ? tide.textDim : tide.text, litColor);
+  const rubyInk = useWordInk(lit, index, rubyColor ?? tide.textDim, litColor);
   // A plain word that wraps onto a second row: the moras cannot be placed by
   // character any more, so its strip stays empty.
   const [wrapped, setWrapped] = useState(false);
@@ -175,7 +184,7 @@ export const RubyWord = memo(function RubyWord({
                 {cells ? (
                   <PitchStrip cells={cells} pitch={pitch!.slice(from, from + moraCells(cells))} concealed={concealed} />
                 ) : null}
-                <Animated.Text style={[styles.rt, rtSize, rubyInk]}>{seg.rt}</Animated.Text>
+                <Animated.Text style={[styles.rt, rtSize, rubyInk, rubyWeight ? { fontWeight: rubyWeight } : null]}>{seg.rt}</Animated.Text>
                 <Animated.Text style={[styles.base, baseSize, baseInk, ink]}>{seg.text}</Animated.Text>
               </View>
             );

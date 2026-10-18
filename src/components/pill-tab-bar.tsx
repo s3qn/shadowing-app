@@ -16,6 +16,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { hapticImpact, hapticSelection } from '@/lib/haptics';
+import { useGuideAnchor, useGuideStep } from '@/lib/guide';
 import { useDir } from '@/lib/i18n';
 import { fonts } from '@/constants/fonts';
 import { Radius, Spacing, prism } from '@/constants/theme';
@@ -267,6 +268,7 @@ export function PillTabBar({ state, descriptors, navigation }: BottomTabBarProps
                   index={index}
                   pressedIndex={pressedIndex}
                   rtl={rtl}
+                  guide={route.name === 'podcast'}
                   onLayout={(e) => {
                     const { x, width } = e.nativeEvent.layout;
                     handleTabLayout(index, x, width);
@@ -291,6 +293,8 @@ type TabPillProps = {
   onLayout: (e: import('react-native').LayoutChangeEvent) => void;
   /** Hebrew: the icon leads from the right. */
   rtl: boolean;
+  /** The Podcast tab, lit by the first-run guide's tour moment. */
+  guide?: boolean;
 };
 
 /**
@@ -301,7 +305,9 @@ type TabPillProps = {
  * own index into `pressedIndex`, instead of this component's own
  * `Pressable`, since one `GestureDetector` now covers the whole row.
  */
-function TabPill({ children, on, index, pressedIndex, onLayout, rtl }: TabPillProps) {
+function TabPill({ children, on, index, pressedIndex, onLayout, rtl, guide }: TabPillProps) {
+  const tour = useGuideStep() === 'tour';
+  const { ref, onLayout: measure } = useGuideAnchor('podcastTab', !!guide && tour);
   const scale = useSharedValue(1);
   useAnimatedReaction(
     () => pressedIndex.value === index,
@@ -312,7 +318,13 @@ function TabPill({ children, on, index, pressedIndex, onLayout, rtl }: TabPillPr
   );
   const scaleStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
-    <AnimatedView onLayout={onLayout} style={[styles.pill, rtl && styles.pillRtl, on ? null : styles.pillChrome, scaleStyle]}>
+    <AnimatedView
+      ref={ref}
+      onLayout={(e) => {
+        onLayout(e);
+        measure();
+      }}
+      style={[styles.pill, rtl && styles.pillRtl, on ? null : styles.pillChrome, scaleStyle]}>
       {children}
     </AnimatedView>
   );

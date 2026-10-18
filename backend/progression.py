@@ -278,6 +278,33 @@ def _grant_beta(conn: sqlite3.Connection, owner: str) -> None:
     conn.commit()
 
 
+STARTER_ITEM = "face.blush_pink"
+
+
+def grant_starter(owner: str) -> dict:
+    """The first-win gift. Owned for good; equipped only on the first grant,
+    so a replay never overrides what the user wears since. A level 1 owner
+    is also topped up to level 2 once (key `first_run`), so the finish screen
+    always reads 1 to 2; replays pay 0."""
+    item = _ITEMS[STARTER_ITEM]
+    snap = snapshot(owner)
+    if snap["level"] == 1:
+        award(owner, "first_run", max(0, xp_to_next(1) - snap["xp"]), 0)
+    conn = connect()
+    with conn:
+        cur = conn.execute(
+            "INSERT OR IGNORE INTO owned (owner, item_id, bought_at) VALUES (?, ?, ?)",
+            (owner, STARTER_ITEM, _now()),
+        )
+        if cur.rowcount == 1:
+            conn.execute(
+                "INSERT INTO equipped (owner, slot, item_id) VALUES (?, ?, ?)"
+                " ON CONFLICT(owner, slot) DO UPDATE SET item_id = excluded.item_id",
+                (owner, item["slot"], STARTER_ITEM),
+            )
+    return snapshot(owner)
+
+
 def snapshot(owner: str) -> dict:
     conn = connect()
     _grant_beta(conn, owner)

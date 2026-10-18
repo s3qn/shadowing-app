@@ -95,7 +95,7 @@ export type Speaker = { uuid: string; name: string; policy: string; styles: Spea
 export type NativeLanguage = 'he' | 'en';
 
 /** How an island was made. */ // youtube-shadowing
-export type IslandSource = 'voice' | 'phrases' | 'import' | 'podcast' | 'youtube' | 'grammar';
+export type IslandSource = 'voice' | 'phrases' | 'import' | 'podcast' | 'youtube' | 'grammar' | 'starter';
 
 export type IslandSummary = {
   id: string;
@@ -737,7 +737,7 @@ export type TakeClean = {
  * reference matches it. `lagMs` is the phone's Lag setting and `lineStartMs`
  * is when the line's first audio played, measured from the start of the
  * recording; both feed the take's timing score and are ignored for a
- * calibration upload.
+ * calibration upload. `guide` marks the first-run guide's shadow take.
  */
 export async function uploadTake(
   islandId: string,
@@ -748,6 +748,7 @@ export async function uploadTake(
   span: AudioSpan | null = null,
   lagMs = 0,
   lineStartMs: number | null = null,
+  guide = false,
 ): Promise<TakeClean> {
   const form = new FormData();
   form.append('take', new File(uri), 'take.wav');
@@ -761,6 +762,7 @@ export async function uploadTake(
   if (lineStartMs !== null) {
     form.append('line_start', String(Math.round(lineStartMs)));
   }
+  if (guide) form.append('guide', '1');
 
   return json<TakeClean>(
     await expoFetch(`${BASE}/islands/${islandId}/lines/${idx}/take`, {
@@ -824,15 +826,25 @@ export async function importPhrases(
   speaker: number,
   language: Language = 'ja',
   native: NativeLanguage = 'en',
-): Promise<{ id: string }> {
+): Promise<{ id: string; status?: string }> {
   const form = new FormData();
   form.append('topic', topic);
   form.append('speaker', String(speaker));
   form.append('language', language);
   form.append('native', native);
 
-  return json<{ id: string }>(
+  return json<{ id: string; status?: string }>(
     await expoFetch(`${BASE}/phrases/import`, { method: 'POST', headers: headers(), body: form }),
+  );
+}
+
+/** The first-run guide's pre-baked 3-line island. A repeat call returns the same one. */
+export async function startStarter(language: Language, native: NativeLanguage): Promise<{ id: string; status?: string }> {
+  const form = new FormData();
+  form.append('language', language);
+  form.append('native', native);
+  return json<{ id: string; status?: string }>(
+    await expoFetch(`${BASE}/starter`, { method: 'POST', headers: headers(), body: form }),
   );
 }
 
@@ -1103,6 +1115,13 @@ export async function finishReviewSession(body: {
 
 export async function getCosmeticsCatalog(ui: 'en' | 'he'): Promise<CosmeticsCatalog> {
   return json<CosmeticsCatalog>(await fetch(`${BASE}/cosmetics/catalog?ui=${ui}`, { headers: headers() }));
+}
+
+/** Grants the starter gift (face.blush_pink) and returns the fresh progress. */
+export async function finishStarter(): Promise<{ progress: Progress; item: string }> {
+  return json<{ progress: Progress; item: string }>(
+    await fetch(`${BASE}/starter/finish`, { method: 'POST', headers: headers() }),
+  );
 }
 
 export async function buyCosmetic(itemId: string): Promise<Progress> {

@@ -16,7 +16,7 @@ import store
 
 AUTH = f"Bearer {main.SHADOW_TOKEN}"
 DEV = "dddddddd-0000-4000-8000-000000000004"
-JA_VOICE = 3
+JA_VOICE = 2  # not the default voice, so the live build path runs
 ES_VOICE = 10011
 
 

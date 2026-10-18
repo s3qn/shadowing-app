@@ -81,7 +81,8 @@ type TKey = Parameters<ReturnType<typeof useT>['t']>[0];
 /** A tile's look from the mock: its tint and the 145deg gradient's two alphas and rim. */
 export type Look = { tint: string; from: number; to: number; rim: number; glow?: boolean };
 const LISTEN: Look = { tint: verb.listen.c1, from: 0.38, to: 0.12, rim: 0.5 };
-const MEM: Look = { tint: verb.read.c1, from: 0.38, to: 0.12, rim: 0.5 };
+const MUMBLE: Look = { tint: verb.mumble.c1, from: 0.38, to: 0.12, rim: 0.5 };
+const ALONG: Look = { tint: verb.along.c1, from: 0.38, to: 0.12, rim: 0.5 };
 const READY: Look = { tint: verb.listen.c2, from: 0.38, to: 0.12, rim: 0.5 };
 const REC: Look = { tint: verb.speak.c1, from: 0.55, to: 0.2, rim: 0.8, glow: true };
 const FIN: Look = { tint: verb.tools.c1, from: 0.28, to: 0.08, rim: 0.45 };
@@ -89,7 +90,7 @@ const FIN: Look = { tint: verb.tools.c1, from: 0.28, to: 0.08, rim: 0.45 };
 /** The mock's five rail stations, in its order: Listen, Memorise, Get ready, Recording, Final take. */
 const STATIONS: readonly { emoji: string; look: Look; name: TKey }[] = [
   { emoji: '👂', look: LISTEN, name: 'settings.onboarding.passListenTitle' },
-  { emoji: '📖', look: MEM, name: 'settings.onboarding.passMemoriseTitle' },
+  { emoji: '🫢', look: MUMBLE, name: 'settings.onboarding.passMemoriseTitle' },
   { emoji: '🌊', look: READY, name: 'ladder.readyTitle' },
   { emoji: '🎙️', look: REC, name: 'ladder.recordingTitle' },
   { emoji: '🙈', look: FIN, name: 'ladder.finalTitle' },
@@ -125,8 +126,8 @@ function stationOf(p: LadderStageProps, frame: Frame, count: number): number {
 
 const FRAME_LOOK: Record<Frame, Look> = {
   listen: LISTEN,
-  memorise: MEM,
-  say: MEM,
+  memorise: MUMBLE,
+  say: ALONG,
   ready: READY,
   recording: REC,
   final: FIN,
@@ -200,8 +201,10 @@ const Rail = memo(function Rail({ p, frame }: { p: LadderStageProps; frame: Fram
   const dir = useDir();
   const reduced = useReducedMotion();
   const layout = reduced ? undefined : LinearTransition.duration(220).easing(OUT);
-  const count = p.finalOn === false ? STATIONS.length - 1 : STATIONS.length;
-  const at = stationOf(p, frame, count);
+  // Station indices on the rail: the Memorise station is absent when prep is off, the Final take when finalOn is.
+  const vis = STATIONS.map((_, k) => k).filter((k) => !(p.prep === false && k === 1) && !(p.finalOn === false && k === 4));
+  const count = vis.length;
+  const at = frame === 'compare' ? count : Math.max(0, vis.indexOf(stationOf(p, frame, STATIONS.length)));
   // A station tap jumps to its stage: Get ready and Recording both count in to the take.
   const jump = (i: number) => {
     if (i === 4) (p.onFinal ?? (() => p.onJump(3)))();
@@ -209,14 +212,15 @@ const Rail = memo(function Rail({ p, frame }: { p: LadderStageProps; frame: Fram
   };
   const items: ReactNode[] = [];
   for (let i = 0; i < count; i++) {
-    const st = STATIONS[i]!;
+    const base = STATIONS[vis[i]!]!;
+    const st = vis[i] === 1 && frame === 'say' ? { ...base, emoji: '👁️', look: ALONG } : base;
     const cur = i === at;
     const done = i < at;
     if (i > 0) items.push(<View key={`l${i}`} style={[styles.ln, i <= at && styles.lnDone]} />);
     items.push(
       <Animated.View key={i} layout={layout} style={styles.stWrap}>
         <Pressable
-          onPress={() => jump(i)}
+          onPress={() => jump(vis[i]!)}
           hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel={t(cur ? RAIL_NAME[frame] : st.name)}
@@ -257,6 +261,9 @@ function Card({ p, frame, hidden, maxH }: { p: LadderStageProps; frame: Frame; h
   const textStyle = useAnimatedStyle(() => ({ opacity: 1 - blocks.value }));
   const blockStyle = useAnimatedStyle(() => ({ opacity: blocks.value }));
   const rimStyle = useAnimatedStyle(() => ({ opacity: rim.value }));
+  // M10's underline: use-ladder's `fill` runs 0 to 1 over the pass and stays 0 through the count.
+  const ulStyle = useAnimatedStyle(() => ({ width: `${p.fill.value * 100}%` }));
+  const follow = frame === 'listen' || frame === 'say';
   const line = p.line ?? null;
   const words = line && line.words.length > 0 ? line.words : null;
   const units = useMemo(() => (words ? kinsokuUnits(words) : []), [words]);
@@ -300,6 +307,8 @@ function Card({ p, frame, hidden, maxH }: { p: LadderStageProps; frame: Frame; h
                       onLayout={noop}
                       showPosAndRomaji={false}
                       scale={pt / 22}
+                      highlight={follow ? p.highlight : undefined}
+                      litColor={XP_GOLD}
                     />
                   ))}
                 </View>
@@ -318,12 +327,17 @@ function Card({ p, frame, hidden, maxH }: { p: LadderStageProps; frame: Frame; h
         </Animated.View>
         {line?.en ? <Text style={[styles.en, dir.content]}>{line.en}</Text> : null}
       </ScrollView>
+      {frame === 'say' ? (
+        <View pointerEvents="none" style={styles.ul}>
+          <Animated.View style={[styles.ulFill, ulStyle]} />
+        </View>
+      ) : null}
       <Animated.View pointerEvents="none" style={[styles.recRim, dir.rtl && styles.recRimRtl, rimStyle]} />
     </View>
   );
 }
 
-function Pill({ label, icon, kind, onPress, big }: { label: string; icon?: string; kind: 'tools' | 'read' | 'speak' | 'listen'; onPress: () => void; big?: boolean }) {
+function Pill({ label, icon, kind, onPress, big }: { label: string; icon?: string; kind: 'tools' | 'mumble' | 'along' | 'speak' | 'listen'; onPress: () => void; big?: boolean }) {
   return (
     <PrismButton shape="pill" verb={kind} label={label} height={big ? 56 : 48} press="light" onPress={onPress} accessibilityRole="button">
       {icon ? <Text style={styles.pillIcon}>{icon}</Text> : null}
@@ -477,6 +491,27 @@ function Sheet({ p, frame, onPeek }: { p: LadderStageProps; frame: Frame; onPeek
       <View style={[styles.titleRow, dir.row]}>
         {rec ? <View style={styles.blink} /> : null}
         <Text style={[styles.h3, dir.text, rec && { color: tide.record }]}>{t(TITLE[frame])}</Text>
+        {showTiles ? (
+          <Pressable
+            onPress={next}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.badge,
+              { backgroundColor: withAlpha(look.tint, 0.2), borderColor: withAlpha(look.tint, 0.55) },
+              pressed && { opacity: 0.7 },
+            ]}>
+            <Text style={styles.badgeText}>{t('ladder.ready')}</Text>
+          </Pressable>
+        ) : null}
+        {frame === 'memorise' ? <Text style={styles.motif}>🫢</Text> : null}
+        {frame === 'say' ? (
+          <View style={styles.lineMotif}>
+            <View style={[styles.lmBar, { width: 24, backgroundColor: look.tint }]} />
+            <View style={[styles.lmBar, { width: 16, backgroundColor: look.tint, opacity: 0.6 }]} />
+            <View style={[styles.lmBar, { width: 32, backgroundColor: verb.along.c2 }]} />
+          </View>
+        ) : null}
       </View>
       <Text style={[styles.p, dir.text]}>{t(LINE[frame], { count: p.repeats })}</Text>
 
@@ -538,12 +573,7 @@ function Sheet({ p, frame, onPeek }: { p: LadderStageProps; frame: Frame; onPeek
         {(frame === 'listen' || frame === 'compare') && !counting ? (
           <BluePill icon="⏸" label={t('ladder.pause')} onPress={p.onEnd} />
         ) : null}
-        {(frame === 'memorise' || frame === 'say') && !counting ? (
-          <View style={[styles.pills, dir.row]}>
-            <Pill label={t('ladder.again')} icon="🔁" kind="tools" onPress={() => p.onJump(p.index)} />
-            <Pill label={t('ladder.ready')} kind="read" onPress={next} />
-          </View>
-        ) : null}
+        {showTiles ? <Pill label={t('ladder.again')} icon="🔁" kind="tools" onPress={() => p.onJump(p.index)} /> : null}
         {frame === 'final' && waiting ? (
           <View style={[styles.pills, dir.row]}>
             <Pill label={t('ladder.peek')} icon="👁" kind="tools" onPress={onPeek} />
@@ -619,19 +649,21 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     height: 64,
     borderRadius: 32,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     flexDirection: 'row',
     alignItems: 'center',
+    overflow: 'hidden',
     backgroundColor: GLASS,
     borderWidth: 1,
     borderColor: RIM,
   },
-  stWrap: { flex: 0 },
+  // Spelled out: react-native-web reads `flex: 0` as a zero basis and the stations collapse to 0 wide.
+  stWrap: { flexGrow: 0, flexShrink: 0 },
   st: { height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 24 },
   stCur: { paddingLeft: 3, paddingRight: 10 },
   stCurRtl: { paddingRight: 3, paddingLeft: 10 },
-  stName: { fontFamily: fonts.uiMedium, fontWeight: '700', fontSize: 13, color: '#fff' },
-  ln: { flex: 1, height: 2, marginHorizontal: 2, minWidth: 4, backgroundColor: 'rgba(255,255,255,0.14)' },
+  stName: { fontFamily: fonts.uiMedium, fontWeight: '700', fontSize: 13, color: '#fff', flexShrink: 1 },
+  ln: { flex: 1, height: 2, marginHorizontal: 2, minWidth: 2, backgroundColor: 'rgba(255,255,255,0.14)' },
   lnDone: { backgroundColor: 'rgba(255,255,255,0.4)' },
   tile: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   tileText: { color: tide.text, fontWeight: '700' },
@@ -675,6 +707,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(244,242,248,0.22)',
   },
   en: { marginTop: 2, fontFamily: fonts.ui, fontSize: 14, lineHeight: 21, color: tide.textDim },
+  // M10's `.card .ul`: 12% in from each side, 3pt tall, the stage green over its quarter-alpha track.
+  ul: { position: 'absolute', left: '12%', right: '12%', bottom: 3, height: 3, borderRadius: 2, overflow: 'hidden', backgroundColor: withAlpha(verb.along.c1, 0.25) },
+  ulFill: { height: 3, borderRadius: 2, backgroundColor: verb.along.c1 },
   recRim: { ...StyleSheet.absoluteFill, borderRadius: 24, borderLeftWidth: 3, borderColor: tide.record },
   recRimRtl: { borderLeftWidth: 0, borderRightWidth: 3 },
   sheetBox: { position: 'absolute', left: 8, right: 8, height: SHEET_H },
@@ -687,8 +722,14 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   h3: { fontFamily: fonts.uiMedium, fontSize: 22, fontWeight: '700', color: tide.text },
+  // M10's `.pill`: the Ready badge beside the title, tinted by the stage.
+  badge: { height: 22, borderRadius: 11, paddingHorizontal: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontFamily: fonts.uiMedium, fontSize: 12, fontWeight: '600', color: '#fff' },
   p: { marginTop: 4, fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: tide.textDim },
   blink: { width: 10, height: 10, borderRadius: 5, backgroundColor: tide.record, shadowColor: tide.record, shadowOpacity: 1, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
+  motif: { marginLeft: 'auto', fontSize: 22 },
+  lineMotif: { marginLeft: 'auto', gap: 4, alignItems: 'flex-end' },
+  lmBar: { height: 4, borderRadius: 2 },
   waveBox: { marginTop: 30, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   bar: { width: 4, borderRadius: 2 },
   tiles: { marginTop: 28, flexDirection: 'row', justifyContent: 'center', gap: 14 },

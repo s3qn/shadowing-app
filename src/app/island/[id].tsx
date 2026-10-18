@@ -86,6 +86,8 @@ import { alertSheet, confirmSheet } from '@/lib/confirm-sheet';
 import { hapticImpact, hapticSelection } from '@/lib/haptics';
 import { invalidateCachedIsland, peekCachedIsland, readCachedIsland, writeCachedIsland } from '@/lib/island-cache';
 import { requestLoader } from '@/lib/loading-overlay';
+import { IslandGuide } from '@/components/onboarding/island-guide';
+import { getGuideStep, setGuideStep, useGuideAnchor, useGuideLock, useGuideStep } from '@/lib/guide'; // bl57-intro-round2
 import { useIslandExport } from '@/hooks/use-island-export';
 import { getLastLine, peekLastLine, resumeLine, setLastLine } from '@/lib/last-line';
 import { useSkyStyle } from '@/lib/sky';
@@ -119,6 +121,7 @@ import {
   isPlayStep,
   isSpeakStep,
   onLadderLineFinish,
+  TAKE_VOICE_VOLUME, // bl57-intro-round2
   repeatsOf,
   stageOf,
   stepOfPass,
@@ -258,7 +261,7 @@ export default function IslandScreen() {
   const { id, morph, auto, line: ytLine } = useLocalSearchParams<{ id: string; morph?: string; auto?: string; line?: string }>(); // auto-practice, youtube-shadowing
   const navigation = useNavigation();
   const sky = useSkyStyle();
-  const { t } = useT();
+  const { t, lang: uiLang } = useT();
   const dir = useDir(); // offline-islands
   // Whether the card morph that opened this island covered the screen at
   // mount. Never state: the morph's landing and cover-gone must not render
@@ -360,6 +363,27 @@ export default function IslandScreen() {
   // The Reading tile's popover and the tile's box, anchored like Blind's.
   const [readingPopOpen, setReadingPopOpen] = useState(false);
   const dockY = useRef(0);
+  // bl56-first-run-flow: the guide's first island parks each played line and shows IslandGuide.
+  const guideStep = useGuideStep();
+  // bl57-intro-round2: four moments on the 3-line starter island (listen, shadow, prep, solo).
+  const guideOn =
+    (guideStep === 'listen' || guideStep === 'shadow' || guideStep === 'prep' || guideStep === 'solo') &&
+    id === getSettingsSync().guideIslandId;
+  // bl57-intro-round2: no way out while the guide runs here, nor during its Practice 5 session.
+  // A failed load (or line audio that never loads) unlocks it, so the error and its Retry are never a dead end.
+  const [guideAudioFailed, setGuideAudioFailed] = useState(false);
+  const guideLocked = (guideOn && !!island && island.lines.length > 0 && !error && !guideAudioFailed) || guideStep === 'practice';
+  useGuideLock(guideLocked);
+  // The guide lights the current line card too, so its text stays readable under the dim.
+  const cardAnchor = useGuideAnchor('lineCard', guideOn);
+  const remeasureCard = cardAnchor.onLayout;
+  useEffect(() => {
+    if (guideOn) remeasureCard();
+  }, [guideOn, idx, remeasureCard]);
+  // A guide state saved by an older build can point at a non-starter island: start over, never lock the user there.
+  useEffect(() => {
+    if (guideOn && island && island.source !== 'starter') setGuideStep('home');
+  }, [guideOn, island]);
   // An open popover reads those refs at render time, so a tile, dock or width
   // change while one is open renders the screen once more. Closed, it is free.
   const popOpenRef = useRef(false);
@@ -367,6 +391,7 @@ export default function IslandScreen() {
     popOpenRef.current = speedPopOpen || repeatPopOpen || blindPopOpen || readingPopOpen;
   }, [speedPopOpen, repeatPopOpen, blindPopOpen, readingPopOpen]);
   const [, bumpAnchors] = useState(0);
+  const [, bumpGuide] = useState(0); // first-run guide: re-place the spotlight when a dock control moves
   const anchorMoved = useCallback((moved: boolean) => {
     if (moved && popOpenRef.current) bumpAnchors((n) => n + 1);
   }, []);
@@ -374,6 +399,7 @@ export default function IslandScreen() {
     (key: DockAnchorKey, box: DockAnchor) => {
       const old = anchors.current[key];
       anchors.current[key] = box;
+      if (key === 'play' || key === 'record') bumpGuide((n) => n + 1);
       anchorMoved(!old || old.x !== box.x || old.y !== box.y || old.width !== box.width);
     },
     [anchorMoved],
@@ -621,9 +647,18 @@ export default function IslandScreen() {
   // The take player's status updates run this (each 50ms tick while a take
   // plays) without a render; assigned below, once the fill it moves exists.
   const takeStatusHandler = useRef<(s: AudioStatus) => void>(() => {});
-  const take = useTake(island?.id, lineIdx, generation, coveredAtMount ? firstTakeRead : undefined, (s) =>
-    takeStatusHandler.current(s),
+  const take = useTake(
+    island?.id,
+    lineIdx,
+    generation,
+    coveredAtMount ? firstTakeRead : undefined,
+    (s) => takeStatusHandler.current(s),
+    { guide: guideOn && guideStep !== 'listen' }, // bl57-intro-round2
   );
+  // bl57-intro-round2: the original voice sits at half volume under the Shadow take.
+  useEffect(() => {
+    player.volume = take.phase === 'recording' ? TAKE_VOICE_VOLUME : 1;
+  }, [take.phase, player]);
   // The latest take, for a timer set renders earlier (the take's room past the line).
   const takeLive = useRef(take);
   useLayoutEffect(() => {
@@ -770,6 +805,10 @@ export default function IslandScreen() {
   );
   const wasEchoTakePlaying = useRef(false);
   const echoActive = isActive(echoStep);
+  // A line played from the Explain sheet, or by Play under the first-run guide
+  // outside a ladder run, plays once and parks at its top (watchLineEnd), so
+  // the guide never chases a player running on into the next lines.
+  const playsOnce = explainOpen || (guideOn && !echoActive);
   // Outside a run the Blind setting decides; the ladder's passes decide it
   // themselves, keeping the sentence in view except for the blind take.
   const passText = textShownAt(echoStep, blindTake, finalTake);
@@ -778,7 +817,7 @@ export default function IslandScreen() {
   // (the crossing effect below), so no pause follows. The stop lands a status
   // or two after the crossing, and without this the countdown would flash
   // for that moment. With a 0s pause there is no pad to count down.
-  const stopsAtLineEnd = take.phase === 'recording' || explainOpen;
+  const stopsAtLineEnd = take.phase === 'recording' || playsOnce;
   // The line's status renders the screen only when something drawn from it
   // changes: playing, loaded, the duration, a finish, the breath and its
   // countdown second. Each 50ms position update runs onLineStatus (below)
@@ -821,6 +860,18 @@ export default function IslandScreen() {
     startEcho();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [island, line, status.isLoaded, sheet, echoStep]);
+  // bl57-intro-round2: line audio that never loads under the guide (offline, a server error) unlocks
+  // the screen and shows the load error, so Back is not a dead end.
+  useEffect(() => {
+    if (status.isLoaded) setGuideAudioFailed(false);
+    if (!guideOn || !island || status.isLoaded) return;
+    const timer = setTimeout(() => {
+      setGuideAudioFailed(true);
+      setError(t('player.couldNotLoadIsland'));
+    }, GUIDE_AUDIO_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guideOn, island, status.isLoaded]);
   const { status: wordStatus } = useLineStatus(wordPlayer, noop, (s) => `${s.isLoaded}:${s.playing}`);
   useSessionPlayer(wordPlayer);
   const autoPlayed = useRef<string | null>(null);
@@ -1631,10 +1682,10 @@ export default function IslandScreen() {
       endTakeAfterLine();
       return;
     }
-    // Played from the Explain sheet: once, then parked at the top of the same
-    // line, whatever Repeat says. Advancing would change the line, and a line
-    // change closes the sheet.
-    if (explainOpen) {
+    // Played from the Explain sheet or under the starter guide: once, then
+    // parked at the top of the same line, whatever Repeat says. Advancing
+    // would change the line, and a line change closes the sheet.
+    if (playsOnce) {
       stopPlayback(player);
       void player.seekTo(0);
       scheduleAudioSessionRelease();
@@ -1711,15 +1762,15 @@ export default function IslandScreen() {
       }
       return;
     }
-    // A finish that slips past the crossing stop above while Explain is open
-    // still must not advance the line.
-    if (explainOpen) {
+    // A finish that slips past the crossing stop above (or a 0s pause, which
+    // has no crossing) still must not advance the line.
+    if (playsOnce) {
       void player.seekTo(0);
       scheduleAudioSessionRelease();
       return;
     }
     const step = echoRef.current;
-    const fin = onLadderLineFinish(step, repeatRef.current, autoRecord, ladderPace);
+    const fin = onLadderLineFinish(step, repeatRef.current, autoRecord, ladderPace, !(guideOn && idx === 0)); // bl57-intro-round2
     if (fin.kind === 'repeat') {
       // Same stage once more after a short gap, no count.
       setRepeat(repeatRef.current + 1);
@@ -2766,7 +2817,23 @@ export default function IslandScreen() {
       // A Compare played back is one sentence ladder finished, which is what
       // a day on the streak counts.
       if (echoRef.current === 'ladderPlay' && island) addLadder(island.id);
-      if (autoEcho) {
+      if (guideOn) {
+        // bl57-intro-round2: under the guide a finished Compare parks the next line instead of running it.
+        // Only this finished Compare moves the guide on: a Pause, a background stop or a failed take keeps the step.
+        advanceHoldRef.current = setTimeout(() => {
+          advanceHoldRef.current = null;
+          setEchoStep('done');
+          const step = getGuideStep();
+          if (step === 'solo') {
+            setGuideStep('topics');
+            router.replace('/phrases');
+            return;
+          }
+          go(idx + 1);
+          if (step === 'shadow') setGuideStep('prep');
+          else if (step === 'prep') setGuideStep('solo');
+        }, ECHO_RESULT_HOLD_MS);
+      } else if (autoEcho) {
         advanceHoldRef.current = setTimeout(() => {
           advanceHoldRef.current = null;
           // The toggle turned off during the hold: end the run instead.
@@ -2937,6 +3004,9 @@ export default function IslandScreen() {
     const target = stepOfPass(i, hasTake);
     if (isArmedStep(target)) {
       if (countIn === null) {
+        // The step the badge skipped from may hold a full underline; the count-in starts empty.
+        cancelAnimation(echoFill);
+        echoFill.value = 0;
         stopPlayback(player);
         setPlayWhenLoaded(false);
         take.stopTake();
@@ -3190,7 +3260,7 @@ export default function IslandScreen() {
     // touches; the Frost adds no offset, so the gesture's coordinates still
     // match the word boxes.
     return (
-      <Animated.View style={[styles.activeCard, cardDragStyle]}>
+      <Animated.View ref={cardAnchor.ref} onLayout={cardAnchor.onLayout} style={[styles.activeCard, cardDragStyle]}>
         {line.words.length > 0 ? (
           <>
             {/* Fills the whole card, behind the block: catches a tap on the
@@ -3416,6 +3486,8 @@ export default function IslandScreen() {
     // Stable for the screen's life: handlers from useStableHandler or an
     // empty useCallback, and a shared value.
     onBlockLayout,
+    cardAnchor.ref,
+    cardAnchor.onLayout,
     onBlockTouch,
     onClosePanel,
     onCopySelection,
@@ -3473,6 +3545,8 @@ export default function IslandScreen() {
     plainBack();
   });
   const onHeaderBack = useStableHandler(() => {
+    // bl57: the guide's island failed to load or play (the chevron came back): Home lights the + again, not nothing.
+    if (guideOn && !guideLocked) setGuideStep('home');
     if (autoRunRef.current || autoUi) {
       // auto-practice: Back ends the chain and goes Home in one step.
       if (leavingRef.current) return;
@@ -3509,8 +3583,8 @@ export default function IslandScreen() {
       lineCount={headerLineCount}
       placeholder={!island && !error}
       background={sky.top}
-      onBack={onHeaderBack}
-      onMenu={withMenu ? onHeaderMenu : null}
+      onBack={guideLocked ? null : onHeaderBack} // bl57-intro-round2
+      onMenu={withMenu && !guideLocked ? onHeaderMenu : null} // bl57-intro-round2
       onHelp={withHelp ? onPassHelp : null}
     />
   );
@@ -3664,7 +3738,7 @@ export default function IslandScreen() {
       echoStep === 'idle'
         ? take.phase === 'recording'
           ? t('player.stopRecording')
-          : t('player.startLadder')
+          : t('player.shadow')
         : echoStep === 'done'
           ? t('player.startAgain')
           : counting
@@ -3711,9 +3785,11 @@ export default function IslandScreen() {
           textHidden: textShownAt(echoStep, blindTake, finalTake) === false,
           round: finalTake ? 2 : 1,
           finalOn: blindTake,
+          prep: !(guideOn && idx === 0), // bl57-intro-round2
           text: line?.ja ?? '',
           line: line ?? null,
           level: take.level,
+          highlight,
           fill: echoFill,
           hint: stripHint,
           colour: LADDER_PASSES[stageIndex]!.colour,
@@ -3781,6 +3857,7 @@ export default function IslandScreen() {
           onLayout={(e) => {
             const { y, height } = e.nativeEvent.layout;
             anchorMoved(y !== dockY.current);
+            if (guideOn && y !== dockY.current) bumpGuide((n) => n + 1);
             dockY.current = y;
             if (Number.isFinite(height) && height > 0) {
               // What the scene already holds for it: the last player's dock
@@ -3802,6 +3879,8 @@ export default function IslandScreen() {
               level={take.level}
               onRecord={onDockRecord}
               recordLabel={dockRun.label}
+              // bl56-shadow-button
+              stageIndex={stageIndex}
               face={dockRun.face}
               countIn={countIn}
               beatMs={pacing.beatMs}
@@ -3927,11 +4006,23 @@ export default function IslandScreen() {
         generation={chatGeneration}
         onPlaySentence={onExplainPlay}
       />
+      {guideOn && guideLocked ? (
+        <IslandGuide
+          anchors={anchors}
+          dockY={dockY}
+          sceneTop={screenInsets.top + HEADER_ROW_H}
+          playing={ringMode !== 'idle'}
+          echoStep={echoStep}
+          stageActive={stageProps !== null}
+        />
+      ) : null}
     </View>
   );
 }
 
 const HEADER_ROW_H = PLAYER_HEADER_ROW_H;
+/** bl57-intro-round2: how long the guide waits for a line's audio to load before it unlocks the screen. */
+const GUIDE_AUDIO_MS = 15000;
 type TileBox = { x: number; y: number; width: number };
 /** The dock's height the last time a player laid it out, so the next open
  * can hold its place before the lines (and the dock) arrive. 0 until then. */
@@ -3945,7 +4036,7 @@ type PlayerHeaderProps = {
   /** Loading: the line row shows with a stand-in for the unknown count. */
   placeholder: boolean;
   background: string;
-  onBack: () => void;
+  onBack: (() => void) | null; // bl57-intro-round2: null leaves an empty slot while the guide locks the screen
   /** The `…` island menu; null leaves an empty slot of the same size. */
   onMenu: (() => void) | null;
   /** The ladder's `?` pass help, shown in the menu's slot; null shows the menu. */
@@ -3992,9 +4083,13 @@ const PlayerHeader = memo(function PlayerHeader({
           onTitleRect={setHeaderTitleRect}
         />
       </View>
-      <PressScale onPress={onBack} hitSlop={12} accessibilityLabel={t('player.back')} style={styles.headerButton}>
-        <Text style={[styles.backGlyph, titleHidden ? styles.hiddenChrome : null]}>‹</Text>
-      </PressScale>
+      {onBack ? (
+        <PressScale onPress={onBack} hitSlop={12} accessibilityLabel={t('player.back')} style={styles.headerButton}>
+          <Text style={[styles.backGlyph, titleHidden ? styles.hiddenChrome : null]}>‹</Text>
+        </PressScale>
+      ) : (
+        <View style={styles.headerButton} />
+      )}{/* bl57-intro-round2 */}
       {onHelp ? (
         <View style={styles.headerButton}>
           <LadderHelpButton onPress={onHelp} />

@@ -54,6 +54,7 @@ import { prism, Radius, Spacing, tide, verb, withAlpha } from '@/constants/theme
 import { PILL_H, PILL_ICON_OFF, PILL_LABEL_SIZE, PILL_PAD_X, PillTrayShell, SlidingLitPill, useSlidingPill } from '@/components/prism/pill-tray';
 import { alertSheet, confirmSheet } from '@/lib/confirm-sheet';
 import { useSkyStyle, isNight } from '@/lib/sky';
+import { getGuideStep, setGuideStep, useGuideAnchor, useGuideStep } from '@/lib/guide';
 import { useT, useDir } from '@/lib/i18n';
 import * as api from '@/lib/api';
 import { registerCard, startOpen, unregisterCard, useMorphHidesTitle, type CardRect } from '@/lib/card-morph';
@@ -228,6 +229,7 @@ export default function IslandsScreen() {
   const router = useRouter();
   const { t } = useT();
   const [addOpen, setAddOpen] = useState(false);
+  const guideStep = useGuideStep();
   const dir = useDir();
   const SORT_LABEL: Record<Sort, string> = { newest: t('home.sortNewest'), least: t('home.sortLeastPracticed') };
   const sky = useSkyStyle();
@@ -622,6 +624,8 @@ export default function IslandsScreen() {
       };
     }, [load]),
   );
+  // Only while Home is on top: Record, Import or YouTube from the add sheet sends the guide back to 'home' under them.
+  const fab = useGuideAnchor('addFab', focused && (guideStep === 'home' || guideStep === 'tour'));
 
   // Keep polling only while some island is neither ready nor failed, so the
   // row flips to ready on its own and an idle Home makes no requests.
@@ -998,15 +1002,19 @@ export default function IslandsScreen() {
         renderItem={renderIsland}
       />
       {/* prism-home: edited region */}
-      <PrismButton
-        shape="round"
-        size={prism.sizes.bigRound}
-        verb="speak"
-        containerStyle={styles.fab}
-        onPress={() => setAddOpen(true)}
-        accessibilityLabel={t('home.addTitle')}>
-        <SymbolView name={{ ios: 'plus', android: 'add' }} size={24} weight="regular" tintColor={verb.speak.c1} />
-      </PrismButton>
+      <View ref={fab.ref} onLayout={fab.onLayout} style={styles.fab}>
+        <PrismButton
+          shape="round"
+          size={prism.sizes.bigRound}
+          verb="speak"
+          onPress={() => {
+            if (getGuideStep() === 'home') setGuideStep('add');
+            setAddOpen(true);
+          }}
+          accessibilityLabel={t('home.addTitle')}>
+          <SymbolView name={{ ios: 'plus', android: 'add' }} size={24} weight="regular" tintColor={verb.speak.c1} />
+        </PrismButton>
+      </View>
       {/* prism-home: end */}
       <AddIslandSheet open={addOpen} onClose={() => setAddOpen(false)} />
       <BottomSheet
