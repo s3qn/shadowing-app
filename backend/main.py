@@ -1335,6 +1335,12 @@ def _run_calibration(src: Path, ref_path: Path, device: str) -> dict:
     }
 
 
+def _is_guide_island(island: dict) -> bool:
+    """The Greetings phrases island the first-run guide opens. Only the
+    guide's first take on it is scored leniently (BL-54)."""
+    return island.get("source") == "phrases" and island.get("source_name") == "greetings"
+
+
 def _run_clean(src: Path, ref_path: Path, profile, island_id: str, idx: int,
                line: dict, speed: float, span: tuple[int, int] | None,
                lag_ms: int, line_start_ms: int, language: str = "ja",
@@ -1434,6 +1440,7 @@ async def upload_take(
     end: int = Form(-1),
     lag: int = Form(0),
     line_start: int = Form(-1),
+    guide: str = Form("0"),
     authorization: str | None = Header(None),
     x_shadow_device: str = Header(""),
 ) -> dict:
@@ -1444,7 +1451,8 @@ async def upload_take(
     line. `lag` (the phone's Lag setting, ms) and `line_start` (ms from the
     start of the recording to the line's first audio, for takes with no
     echo to find the anchor in) feed the take's timing score; both are
-    ignored for a calibration upload.
+    ignored for a calibration upload. `guide=1` comes from the first-run
+    guide's shadow moment: that island's first take is scored leniently.
 
     A take uploaded before the phone has a stored profile is kept as
     recorded and scored on `line_start` rather than refused: with headphones
@@ -1500,10 +1508,12 @@ async def upload_take(
             response = await asyncio.to_thread(_run_calibration, src, ref_path, device)
         else:
             lag_ms = max(0, min(5000, lag))
+            lenient = (guide == "1" and _is_guide_island(island)
+                       and not await asyncio.to_thread(store.has_take_score, device, island_id))
             response = await asyncio.to_thread(
                 _run_clean, src, ref_path, profile, island_id, idx,
                 line, render_speed, span, lag_ms, line_start, island.get("language", "ja"),
-                island.get("source") == "starter",
+                lenient,
             )
             try:
                 response["award"] = await asyncio.to_thread(
@@ -2187,6 +2197,11 @@ async def import_phrases(
             and existing["source_name"] == topic
         ):
             return {"id": existing["id"], "status": existing["status"]}
+
+    if speaker == voices.default_speaker(language) and starter.has_template(language, topic):
+        island_id = await asyncio.to_thread(
+            starter.seed_topic, device, language, native, topic, speaker)
+        return {"id": island_id, "status": "ready"}
 
     _take_build_slot(device, "create")
     island_id = store.create_island(
@@ -3046,29 +3061,6 @@ async def review_session_start(
     return await asyncio.to_thread(review_session.start, device,
                                    body.size if edit else _session_size(body.size),
                                    body.order, edit, body.language or None)
-
-
-class StarterBody(BaseModel):
-    language: Literal["ja", "es", "en"]
-    native: Literal["he", "en"]
-    set: Literal[1, 2]
-
-
-@app.post("/shadow/starter")
-async def starter_island(
-    body: StarterBody,
-    authorization: str | None = Header(None),
-    x_shadow_device: str = Header(""),
-) -> dict:
-    """Seed the first-run practice island from the committed template. No
-    synthesis and no create slot: three small wavs are copied."""
-    require_token(authorization)
-    device = _require_device(x_shadow_device)
-    if body.language == body.native:
-        raise HTTPException(400, "the learning language must differ from the native one")
-    island_id = await asyncio.to_thread(
-        starter.seed, device, body.language, body.native, body.set)
-    return {"id": island_id, "status": "ready"}
 
 
 @app.post("/shadow/starter/finish")

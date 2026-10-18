@@ -573,6 +573,16 @@ def add_take_score(device: str, island_id: str, idx: int, language: str,
         )
 
 
+def has_take_score(device: str, island_id: str) -> bool:
+    """True once this device has uploaded any scored take on the island."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM take_scores WHERE device=? AND island_id=? LIMIT 1",
+            (device, island_id),
+        ).fetchone()
+    return row is not None
+
+
 def list_take_scores(device: str, since: str = "") -> list[dict]:
     with connect() as conn:
         rows = conn.execute(

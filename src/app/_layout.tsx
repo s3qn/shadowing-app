@@ -9,6 +9,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { CardMorphOverlay } from '@/components/card-morph-overlay';
 import { SessionCelebration, XpToast } from '@/components/session-celebration';
 import { ConfirmSheetHost } from '@/components/confirm-sheet-host';
+import { GuideHost } from '@/components/onboarding/guide-host';
 import { LoadingOverlay } from '@/components/loading-overlay';
 import { ReviewTour } from '@/components/review-tour';
 import { tide } from '@/constants/theme';
@@ -16,6 +17,7 @@ import { getUsername } from '@/lib/api';
 import { loadSession, onSessionLost } from '@/lib/auth';
 import { loadDeviceId } from '@/lib/device';
 import { loadOfflineIndex } from '@/lib/offline-islands'; // offline-islands
+import { type GuideStep, useGuideStep } from '@/lib/guide';
 import { useT } from '@/lib/i18n';
 import { useCelebration, usePendingLevelUp } from '@/lib/level-up-store';
 import { getSettings } from '@/lib/settings';
@@ -24,6 +26,8 @@ SplashScreen.preventAutoHideAsync();
 
 // Routes that are a practice session: a level-up waits until none is focused.
 const PRACTICE_ROUTES = new Set(['island/[id]', 'record', 'drive', 'video', 'podcast']);
+// The first-run guide's own moments: no summary or XP pop over them (moment 6 is its own level-up).
+const GUIDE_QUIET = new Set<GuideStep>(['listen', 'shadow', 'topics', 'size', 'practice', 'levelup']);
 
 /** The session summary as soon as a session ends; a level-up from anywhere else once the user has left every practice screen; else the XP toast. */
 const celebrationKeys = new WeakMap<object, number>();
@@ -33,6 +37,8 @@ function LevelUpHost() {
   const pending = usePendingLevelUp();
   const celebration = useCelebration();
   const segments = useSegments() as string[];
+  const guideStep = useGuideStep();
+  if (GUIDE_QUIET.has(guideStep)) return null;
   if (celebration) {
     let key = celebrationKeys.get(celebration);
     if (key === undefined) celebrationKeys.set(celebration, (key = ++nextCelebrationKey));
@@ -246,6 +252,7 @@ export default function RootLayout() {
       {__DEV__ ? <ReviewTour /> : null}
       <CardMorphOverlay />
       <LevelUpHost />
+      <GuideHost />
       <LoadingOverlay />
       <ConfirmSheetHost />
     </GestureHandlerRootView>

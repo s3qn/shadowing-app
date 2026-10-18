@@ -737,7 +737,7 @@ export type TakeClean = {
  * reference matches it. `lagMs` is the phone's Lag setting and `lineStartMs`
  * is when the line's first audio played, measured from the start of the
  * recording; both feed the take's timing score and are ignored for a
- * calibration upload.
+ * calibration upload. `guide` marks the first-run guide's shadow take.
  */
 export async function uploadTake(
   islandId: string,
@@ -748,6 +748,7 @@ export async function uploadTake(
   span: AudioSpan | null = null,
   lagMs = 0,
   lineStartMs: number | null = null,
+  guide = false,
 ): Promise<TakeClean> {
   const form = new FormData();
   form.append('take', new File(uri), 'take.wav');
@@ -761,6 +762,7 @@ export async function uploadTake(
   if (lineStartMs !== null) {
     form.append('line_start', String(Math.round(lineStartMs)));
   }
+  if (guide) form.append('guide', '1');
 
   return json<TakeClean>(
     await expoFetch(`${BASE}/islands/${islandId}/lines/${idx}/take`, {
@@ -824,14 +826,14 @@ export async function importPhrases(
   speaker: number,
   language: Language = 'ja',
   native: NativeLanguage = 'en',
-): Promise<{ id: string }> {
+): Promise<{ id: string; status?: string }> {
   const form = new FormData();
   form.append('topic', topic);
   form.append('speaker', String(speaker));
   form.append('language', language);
   form.append('native', native);
 
-  return json<{ id: string }>(
+  return json<{ id: string; status?: string }>(
     await expoFetch(`${BASE}/phrases/import`, { method: 'POST', headers: headers(), body: form }),
   );
 }
@@ -1103,17 +1105,6 @@ export async function finishReviewSession(body: {
 
 export async function getCosmeticsCatalog(ui: 'en' | 'he'): Promise<CosmeticsCatalog> {
   return json<CosmeticsCatalog>(await fetch(`${BASE}/cosmetics/catalog?ui=${ui}`, { headers: headers() }));
-}
-
-/** Seeds (or returns, per device) the three-line starter island for a language and set. */
-export async function ensureStarterIsland(language: string, native: string, set: 1 | 2): Promise<{ id: string }> {
-  return json<{ id: string; status: string }>(
-    await fetch(`${BASE}/starter`, {
-      method: 'POST',
-      headers: { ...headers(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ language, native, set }),
-    }),
-  );
 }
 
 /** Grants the starter gift (face.blush_pink) and returns the fresh progress. */

@@ -1,9 +1,8 @@
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { GuideBubble } from '@/components/onboarding/guide-bubble';
 import { StepAction, StepCopy, StepFrame } from '@/components/onboarding/step-frame';
 import { PrismButton } from '@/components/prism';
-import { fonts } from '@/constants/fonts';
 import { tide } from '@/constants/theme';
 import { useT } from '@/lib/i18n';
 
@@ -12,11 +11,9 @@ import { useT } from '@/lib/i18n';
 export function StarterStep({
   onStart,
   onSkip,
-  failed,
 }: {
   onStart: () => void;
   onSkip: () => void;
-  failed: boolean;
 }) {
   const { t } = useT();
   const { width: screenW } = useWindowDimensions();
@@ -25,7 +22,6 @@ export function StarterStep({
       footer={
         <>
           <StepAction verb="listen" label={t('intro.start')} onPress={onStart} />
-          {failed ? <Text style={styles.error}>{t('intro.starterFailed')}</Text> : null}
           <PrismButton
             shape="pill"
             verb="tools"
@@ -51,5 +47,4 @@ export function StarterStep({
 const styles = StyleSheet.create({
   bubble: { marginTop: 24, alignItems: 'center' },
   skip: { fontSize: 14, color: tide.textDim },
-  error: { fontFamily: fonts.ui, fontSize: 14, color: tide.record, textAlign: 'center', maxWidth: 300 },
 });

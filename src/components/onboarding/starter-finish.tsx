@@ -1,5 +1,4 @@
 import { Canvas, Fill, LinearGradient, vec } from '@shopify/react-native-skia';
-import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -7,51 +6,35 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CatAvatar } from '@/components/cat/cat-avatar';
 import { OnboardingSky } from '@/components/onboarding/onboarding-sky';
-import { PressScale } from '@/components/press-scale';
 import { fonts } from '@/constants/fonts';
 import { tide, verb } from '@/constants/theme';
-import { type CosmeticItem, ensureStarterIsland } from '@/lib/api';
-import { alertSheet } from '@/lib/confirm-sheet';
+import type { CosmeticItem } from '@/lib/api';
 import { isolate } from '@/lib/bidi';
 import { useDir, useT } from '@/lib/i18n';
-import { requestLoader } from '@/lib/loading-overlay';
 import { type Progress, equippedArt, itemArt } from '@/lib/progression';
-import { getSettingsSync } from '@/lib/settings';
 
 const frac = (into: number, toNext: number) => (toNext > 0 ? Math.min(1, Math.max(0, into / (into + toNext))) : 1);
 
-/** Easy / Medium pill on a next-step card. */
-function Tag({ kind, label }: { kind: 'easy' | 'medium'; label: string }) {
-  return (
-    <View style={[styles.tag, kind === 'easy' ? styles.tagEasy : styles.tagMedium]}>
-      <Text style={[styles.tagText, { color: kind === 'easy' ? '#8BF0B8' : '#FFD27A' }]}>{label}</Text>
-    </View>
-  );
-}
-
 /**
- * The level-up screen after the three starter lines: level before and after,
- * the cat before and after wearing the gift, the XP bar and three next steps.
- * Covers the player (the caller mounts it on top); every card leaves the island.
+ * The level-up screen after the first practice: level before and after, the
+ * cat before and after wearing the gift and the XP bar. Covers everything (the
+ * guide host mounts it on top); the guide layer over it carries the tap to leave.
  */
 export function StarterFinish({
   before,
   after,
   catalog,
   itemId,
-  learning,
 }: {
   before: Progress | null;
   after: Progress;
   catalog: CosmeticItem[];
   itemId: string;
-  learning: string;
 }) {
   const { t, locale } = useT();
   const dir = useDir();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
-  const [busy, setBusy] = useState(false);
 
   const leveled = !!before && after.level > before.level;
   const gift = catalog.find((c) => c.id === itemId) ?? null;
@@ -69,25 +52,9 @@ export function StarterFinish({
   }, [fill, toFrac, reduced]);
   const fillStyle = useAnimatedStyle(() => ({ width: `${Math.round((Number.isFinite(fill.value) ? fill.value : 0) * 100)}%` }));
   const [trackW, setTrackW] = useState(0);
-  const [heroSize, setHeroSize] = useState({ w: 0, h: 0 });
 
   const num = (n: number) => n.toLocaleString(locale);
   const xpRight = after.xp_to_next > 0 ? `${num(after.xp_into_level)} / ${num(after.xp_into_level + after.xp_to_next)} XP` : `${num(after.xp)} XP`;
-
-  async function anotherIsland() {
-    if (busy) return;
-    setBusy(true);
-    requestLoader(true);
-    try {
-      const { id } = await ensureStarterIsland(learning, getSettingsSync().understoodLanguage, 2);
-      router.replace({ pathname: '/island/[id]', params: { id } });
-    } catch (err: unknown) {
-      console.warn('second starter island failed', err);
-      void alertSheet(t('intro.finish.heroFail'));
-      setBusy(false);
-    }
-    requestLoader(false);
-  }
 
   return (
     <View style={styles.root}>
@@ -125,46 +92,6 @@ export function StarterFinish({
             ) : null}
           </Animated.View>
         </View>
-
-        <Text style={[styles.next, dir.text]}>{t('intro.finish.next')}</Text>
-
-        <PressScale
-          accessibilityRole="button"
-          style={styles.hero}
-          onPress={() => void anotherIsland()}
-          onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-          {heroSize.w > 0 ? (
-            <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-              <Fill>
-                <LinearGradient
-                  start={vec(0, 0)}
-                  end={vec(heroSize.w, heroSize.h)}
-                  colors={['rgba(47,111,168,0.5)', 'rgba(29,78,122,0.4)']}
-                />
-              </Fill>
-            </Canvas>
-          ) : null}
-          <View style={[styles.start, dir.rtl && { left: undefined, right: 16 }]}>
-            <Tag kind="easy" label={t('intro.finish.easy')} />
-          </View>
-          <Text style={[styles.heroTitle, dir.text]}>{t('intro.finish.hero')}</Text>
-          <Text style={[styles.heroSub, dir.text]}>{t('intro.finish.heroSub')}</Text>
-        </PressScale>
-
-        <View style={[styles.tiles, dir.row]}>
-          <PressScale accessibilityRole="button" style={styles.tile} onPress={() => router.replace('/phrases')}>
-            <View style={styles.tileTop}>
-              <Tag kind="easy" label={t('intro.finish.easy')} />
-            </View>
-            <Text style={[styles.tileTitle, dir.text]}>{t('intro.finish.topic')}</Text>
-          </PressScale>
-          <PressScale accessibilityRole="button" style={styles.tile} onPress={() => router.replace('/record')}>
-            <View style={styles.tileTop}>
-              <Tag kind="medium" label={t('intro.finish.medium')} />
-            </View>
-            <Text style={[styles.tileTitle, dir.text]}>{t('intro.finish.record')}</Text>
-          </PressScale>
-        </View>
       </ScrollView>
     </View>
   );
@@ -190,35 +117,4 @@ const styles = StyleSheet.create({
   xpText: { fontFamily: fonts.ui, fontSize: 12, color: tide.textDim },
   track: { height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.10)', overflow: 'hidden', marginTop: 8 },
   fillClip: { height: 10, borderRadius: 5, overflow: 'hidden' },
-  next: { fontFamily: fonts.uiMedium, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: tide.textDim, marginTop: 32 },
-  hero: {
-    height: 110,
-    borderRadius: 24,
-    padding: 16,
-    marginTop: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(124,200,255,0.5)',
-    justifyContent: 'flex-end',
-  },
-  start: { position: 'absolute', top: 16, left: 16 },
-  heroTitle: { fontFamily: fonts.ui, fontSize: 18, fontWeight: '700', color: tide.text },
-  heroSub: { fontFamily: fonts.ui, fontSize: 12, color: tide.textDim, marginTop: 2 },
-  tiles: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  tile: {
-    flex: 1,
-    height: 130,
-    borderRadius: 24,
-    padding: 14,
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    borderWidth: 1,
-    borderColor: 'rgba(236,232,244,0.12)',
-    justifyContent: 'space-between',
-  },
-  tileTop: { alignItems: 'flex-start' },
-  tileTitle: { fontFamily: fonts.uiMedium, fontSize: 15, color: tide.text },
-  tag: { borderRadius: 10, borderWidth: 1, paddingVertical: 3, paddingHorizontal: 9 },
-  tagEasy: { backgroundColor: 'rgba(124,255,178,0.16)', borderColor: 'rgba(124,255,178,0.4)' },
-  tagMedium: { backgroundColor: 'rgba(255,200,87,0.16)', borderColor: 'rgba(255,200,87,0.4)' },
-  tagText: { fontFamily: fonts.ui, fontSize: 12, fontWeight: '700' },
 });

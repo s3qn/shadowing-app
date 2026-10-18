@@ -5,15 +5,17 @@ import { BuildProgress } from '@/components/build-progress';
 import { useFollowBuild } from '@/hooks/use-follow-build';
 import * as api from '@/lib/api';
 import { useT } from '@/lib/i18n';
-import { getSettings, getVoice, toIslandLanguage, toNativeLanguage } from '@/lib/settings';
+import { getSettings, getVoice, setGuideIslandId, toIslandLanguage, toNativeLanguage } from '@/lib/settings';
 
 export default function PhrasesBuildScreen() {
   const { t } = useT();
   const router = useRouter();
-  const { topic, uri, point } = useLocalSearchParams<{ topic?: string; uri?: string; point?: string }>();
+  // `guide` is the first-run guide's step when it opened this screen ('listen' or 'size'); the saved step can still be in flight.
+  const { topic, uri, point, guide } = useLocalSearchParams<{ topic?: string; uri?: string; point?: string; guide?: string }>();
+  const toReview = guide === 'size';
 
   const [error, setError] = useState('');
-  const { stage, follow, stop } = useFollowBuild('/island/[id]', setError);
+  const { stage, follow, stop } = useFollowBuild(toReview ? '/review' : '/island/[id]', setError);
   const started = useRef(false);
 
   useEffect(() => {
@@ -30,7 +32,13 @@ export default function PhrasesBuildScreen() {
         : uri
           ? api.createTopicIsland(uri, voice, language, native)
           : api.importPhrases(topic!, voice, language, native))
-        .then(({ id }) => follow(id))
+        .then(async ({ id, status }: { id: string; status?: string }) => {
+          // bl56-first-run-flow: the guide's first island is the one a cold start resumes on,
+          // and the island screen reads it to turn the guide on, so it is saved first.
+          if (guide === 'listen') await setGuideIslandId(id).catch((err: unknown) => console.warn('saving the guide island failed', err));
+          if (status === 'ready') router.replace(toReview ? '/review' : { pathname: '/island/[id]', params: { id } });
+          else follow(id);
+        })
         .catch((e) => {
           setError(e instanceof Error ? e.message : t('home.phrasesError'));
         });

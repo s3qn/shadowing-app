@@ -1,38 +1,37 @@
-"""First-run practice island, seeded from a committed template.
+"""Pre-baked phrase topics, seeded from committed templates.
 
-backend/starter/<lang>/<set>/island.json holds three short lines and
-0.wav..2.wav hold their audio (made once by scripts/make_starter.py).
-Seeding copies them, so there is no synthesis wait."""
+backend/starter/phrases/<lang>/<topic>/island.json holds the topic's lines and
+0.wav..N.wav their audio (made once by scripts/make_starter.py). Seeding copies
+them into a normal phrases island, so the first run opens with no synthesis
+wait."""
 
 import json
 import shutil
 from pathlib import Path
 
+import phrase_catalog
 import store
-import voices
 
-TEMPLATE_DIR = Path(__file__).resolve().parent / "starter"
-
-
-def _find(device: str, language: str, set_no: int) -> str | None:
-    name = f"{language}:{set_no}"
-    for island in store.list_islands(device):
-        if island.get("source") == "starter" and island.get("source_name") == name:
-            return island["id"]
-    return None
+TEMPLATE_DIR = Path(__file__).resolve().parent / "starter" / "phrases"
 
 
-def seed(device: str, language: str, native: str, set_no: int) -> str:
-    """Return this device's starter island for (language, set), creating it
-    on the first call."""
-    existing = _find(device, language, set_no)
-    if existing:
-        return existing
-    src = TEMPLATE_DIR / language / str(set_no)
+def has_template(language: str, topic: str) -> bool:
+    """True when a baked template exists. The topic is checked against the
+    catalogue first, so no unchecked text reaches the path."""
+    try:
+        phrase_catalog.phrases(language, topic)
+    except KeyError:
+        return False
+    return (TEMPLATE_DIR / language / topic / "island.json").is_file()
+
+
+def seed_topic(device: str, language: str, native: str, topic: str, speaker: int) -> str:
+    """Create a ready phrases island for `topic` from its template."""
+    src = TEMPLATE_DIR / language / topic
     template = json.loads((src / "island.json").read_text(encoding="utf-8"))
     island_id = store.create_island(
-        "simple", voices.default_speaker(language), language=language, native=native,
-        source="starter", source_name=f"{language}:{set_no}", device=device,
+        "simple", speaker, language=language, native=native,
+        source="phrases", source_name=topic, device=device,
     )
     for idx, line in enumerate(template["lines"]):
         store.add_line(
@@ -41,5 +40,5 @@ def seed(device: str, language: str, native: str, set_no: int) -> str:
             line["duration"], line["timeline"], line["words"],
         )
         shutil.copyfile(src / f"{idx}.wav", store.line_audio_path(island_id, idx))
-    store.set_ready(island_id, template["title"].get(native) or template["title"]["en"])
+    store.set_ready(island_id, phrase_catalog.title(topic, native))
     return island_id

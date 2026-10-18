@@ -73,6 +73,8 @@ export type DockProps = {
   /** One count beat in ms, for the red button's beat ring. */
   beatMs: number;
   recordLabel: string;
+  /** 0..4 while the five stages run, -1 otherwise. */
+  stageIndex: number;
   ringDisabled: boolean;
   onRecord: () => void;
 };
@@ -564,9 +566,7 @@ export function useLadder(
         countIn !== null
           ? 'player.cancelCountIn'
           : step === 'idle'
-            ? opts?.onRecordStart === 'line'
-              ? 'player.recordMyTake'
-              : 'player.startLadder'
+            ? 'player.shadow'
             : step === 'done'
               ? 'player.startAgain'
               : isSpeakStep(step)
@@ -575,6 +575,7 @@ export function useLadder(
                   ? 'player.record'
                   : 'player.recordNow',
       ),
+      stageIndex,
       ringDisabled: countIn !== null || isSpeakStep(step) || isPlayStep(step),
       onRecord,
     },

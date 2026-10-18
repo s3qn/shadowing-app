@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import type { View } from 'react-native';
+
+import { progressNow, type Progress } from '@/lib/progression';
+import { type GuideStep, getSettingsSync, setGuideStep as saveStep, subscribeSettings } from '@/lib/settings';
+
+export type { GuideStep };
+
+/** BL-56 first-run guide: which moment it is on (persisted) and where the lit controls are (memory). */
+export function getGuideStep(): GuideStep {
+  return getSettingsSync().guideStep;
+}
+
+export function setGuideStep(step: GuideStep): void {
+  if (getGuideStep() !== step) void saveStep(step);
+}
+
+export function useGuideStep(): GuideStep {
+  return useSyncExternalStore(subscribeSettings, getGuideStep);
+}
+
+/** A box in window coordinates. */
+export type GuideBox = { x: number; y: number; width: number; height: number };
+export type GuideKey = 'addFab' | 'addPhrases' | 'podcastTab' | 'topicGrid' | 'topicFirstTile' | 'sizeTray' | 'size5' | 'practiceNow';
+
+let anchors: Partial<Record<GuideKey, GuideBox>> = {};
+const listeners = new Set<() => void>();
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+
+export function setGuideAnchor(key: GuideKey, box: GuideBox | null): void {
+  const old = anchors[key];
+  if (!box && !old) return;
+  if (box && old && old.x === box.x && old.y === box.y && old.width === box.width && old.height === box.height) return;
+  const next = { ...anchors };
+  if (box) next[key] = box;
+  else delete next[key];
+  anchors = next;
+  listeners.forEach((l) => l());
+}
+
+export function useGuideAnchors(): Partial<Record<GuideKey, GuideBox>> {
+  return useSyncExternalStore(subscribe, () => anchors);
+}
+
+/**
+ * Registers a control's window box while `active`. Put `ref` and `onLayout` on
+ * the control; the box comes from measureInWindow, so it is right inside a Modal.
+ */
+export function useGuideAnchor(key: GuideKey, active: boolean) {
+  const ref = useRef<View>(null);
+  const measure = useCallback(() => {
+    if (!active) return;
+    ref.current?.measureInWindow((x, y, width, height) => {
+      if ([x, y, width, height].every(Number.isFinite) && width > 0) setGuideAnchor(key, { x, y, width, height });
+    });
+  }, [key, active]);
+  useEffect(() => {
+    if (!active) return;
+    const id = setTimeout(measure, 60);
+    return () => {
+      clearTimeout(id);
+      setGuideAnchor(key, null);
+    };
+  }, [key, active, measure]);
+  return { ref, onLayout: measure };
+}
+
+/** Progress when Practice now was pressed, for the level-up screen's arrow. */
+let before: Progress | null = null;
+export function getGuideBefore(): Progress | null {
+  return before;
+}
+
+export function guidePracticeStarted(): void {
+  before = progressNow();
+  setGuideStep('practice');
+}
+
+/** Called when any practice session ends: the guide moves on to the level-up. */
+export function guideSessionEnded(): void {
+  if (getGuideStep() === 'practice') setGuideStep('levelup');
+}
+
+/** Skip: the guide ends where it stands. */
+export function skipGuide(): void {
+  setGuideStep('done');
+}

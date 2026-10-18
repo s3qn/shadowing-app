@@ -1,10 +1,12 @@
-"""Build one starter template (backend/starter/<lang>/<set>/).
+"""Build pre-baked phrase templates (backend/starter/phrases/<lang>/<topic>/).
 
-    SHADOW_DATA_DIR=<scratch> python backend/scripts/make_starter.py --lang ja --set 1
+    SHADOW_DATA_DIR=<scratch> python backend/scripts/make_starter.py --lang ja --topic greetings
+    SHADOW_DATA_DIR=<scratch> python backend/scripts/make_starter.py --all
 
-Synthesises the fixed lines into a scratch island (VOICEVOX for ja, Kokoro for
-es and en), then writes island.json and 0.wav..2.wav from it. Run once per
-combination and commit the output; the app never calls this."""
+Synthesises the catalogue's phrases into a scratch island (VOICEVOX for ja,
+Kokoro for es and en) through the same path as _build_phrases, then writes
+island.json and 0.wav..N.wav from it. Run once per combination and commit the
+output; the app never calls this."""
 
 import argparse
 import asyncio
@@ -19,58 +21,63 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 if not os.environ.get("SHADOW_DATA_DIR"):
     sys.exit("set SHADOW_DATA_DIR to a scratch directory")
 
+import generate  # noqa: E402
 import main  # noqa: E402
+import phrase_catalog  # noqa: E402
 import segment  # noqa: E402
 import store  # noqa: E402
 import voices  # noqa: E402
 
-TITLES = {1: {"en": "First steps", "he": "צעדים ראשונים"},
-          2: {"en": "Good morning", "he": "בוקר טוב"}}
-HE = {1: ["שלום", "תודה", "נתראה מחר"], 2: ["בוקר טוב", "מה שלומך?", "אני בסדר"]}
-LINES = {
-    ("ja", 1): ["こんにちは", "ありがとう", "また明日"],
-    ("ja", 2): ["おはようございます", "お元気ですか", "元気です"],
-    ("en", 1): ["Hello.", "Thank you.", "See you tomorrow."],
-    ("en", 2): ["Good morning.", "How are you?", "I am fine."],
-    ("es", 1): ["Hola.", "Gracias.", "Hasta mañana."],
-    ("es", 2): ["Buenos días.", "¿Cómo estás?", "Estoy bien."],
-}
-EN = {1: ["Hello", "Thank you", "See you tomorrow"],
-      2: ["Good morning", "How are you?", "I am fine"]}
+LANGS = ("ja", "en", "es")
 
 
-async def build(lang: str, set_no: int) -> None:
+async def build(lang: str, topic: str) -> None:
     store.init()
-    texts = LINES[(lang, set_no)]
+    entries = phrase_catalog.phrases(lang, topic)
+    texts = [e["text"] for e in entries]
+    en = [e.get("en", "") for e in entries]
+    he = await asyncio.to_thread(generate.translate_lines, texts, lang, "he")
     speaker = voices.default_speaker(lang)
-    island_id = store.create_island("simple", speaker, language=lang, source="starter")
+    island_id = store.create_island("simple", speaker, language=lang, source="phrases")
     lines = [
-        {"ja": t, "kana": segment.reading(t) if lang == "ja" else "", "romaji": "", "en": EN[set_no][i]}
+        {"ja": t, "kana": segment.reading(t) if lang == "ja" else "", "romaji": "", "en": en[i]}
         for i, t in enumerate(texts)
     ]
     made = await main._synthesize_lines(island_id, lines, speaker, lang)
     if made != len(lines):
-        sys.exit(f"only {made} of {len(lines)} lines synthesised")
+        sys.exit(f"{lang}/{topic}: only {made} of {len(lines)} lines synthesised")
     island = store.get_island(island_id)
-    out = Path(__file__).resolve().parent.parent / "starter" / lang / str(set_no)
+    out = Path(__file__).resolve().parent.parent / "starter" / "phrases" / lang / topic
     out.mkdir(parents=True, exist_ok=True)
     rows = []
     for i, line in enumerate(island["lines"]):
         rows.append({
             "ja": line["ja"], "kana": line["kana"], "romaji": line["romaji"],
-            "gloss": {"en": EN[set_no][i], "he": HE[set_no][i]},
+            "gloss": {"en": en[i], "he": he[i] if i < len(he) else ""},
             "duration": line["duration"], "timeline": line["timeline"], "words": line["words"],
         })
         shutil.copyfile(store.line_audio_path(island_id, i), out / f"{i}.wav")
     (out / "island.json").write_text(
-        json.dumps({"language": lang, "set": set_no, "title": TITLES[set_no], "lines": rows},
+        json.dumps({"language": lang, "topic": topic, "lines": rows},
                    ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print("wrote", out)
 
 
+async def build_all() -> None:
+    for lang in LANGS:
+        for topic in phrase_catalog.catalog(lang)["topics"]:
+            await build(lang, topic["id"])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lang", required=True, choices=["ja", "es", "en"])
-    ap.add_argument("--set", type=int, required=True, choices=[1, 2])
+    ap.add_argument("--lang", choices=LANGS)
+    ap.add_argument("--topic")
+    ap.add_argument("--all", action="store_true")
     a = ap.parse_args()
-    asyncio.run(build(a.lang, a.set))
+    if a.all:
+        asyncio.run(build_all())
+    elif a.lang and a.topic:
+        asyncio.run(build(a.lang, a.topic))
+    else:
+        ap.error("give --lang and --topic, or --all")

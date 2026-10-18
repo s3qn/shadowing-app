@@ -1,0 +1,160 @@
+import { router } from 'expo-router';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { GuideLayer, type GuideHole } from '@/components/onboarding/guide-layer';
+import { StarterFinish } from '@/components/onboarding/starter-finish';
+import * as api from '@/lib/api';
+import { getGuideBefore, getGuideStep, setGuideStep, skipGuide, useGuideAnchors, useGuideStep, type GuideBox } from '@/lib/guide';
+import { useT } from '@/lib/i18n';
+import { clearCelebration, clearLevelUp } from '@/lib/level-up-store';
+import { applyProgress, type Progress, useProgressCache } from '@/lib/progression';
+import { getSettingsSync, subscribeSettings } from '@/lib/settings';
+
+const centre = (b: GuideBox) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+const grow = (b: GuideBox, by: number, radius?: number): GuideHole => ({
+  x: b.x - by,
+  y: b.y - by,
+  width: b.width + 2 * by,
+  height: b.height + 2 * by,
+  radius,
+});
+
+/**
+ * The first-run guide at the root: the moments that sit on Home, the topic
+ * grid, Practice, the level-up and the tour. The add sheet and the island
+ * mount their own GuideLayer (a Modal and the dock are out of reach from here).
+ * Also resumes the guide after a cold start.
+ */
+export function GuideHost() {
+  const { t } = useT();
+  const insets = useSafeAreaInsets();
+  const step = useGuideStep();
+  const a = useGuideAnchors();
+  const onboarded = useSyncExternalStore(subscribeSettings, () => getSettingsSync().onboarded);
+  const resumed = useRef(false);
+
+  useEffect(() => {
+    if (resumed.current || !onboarded) return;
+    resumed.current = true;
+    const s = getGuideStep();
+    const id = getSettingsSync().guideIslandId;
+    if (s === 'add') setGuideStep('home');
+    else if ((s === 'listen' || s === 'shadow') && !id) setGuideStep('home');
+    else if (s === 'listen' || s === 'shadow') router.push({ pathname: '/island/[id]', params: { id } });
+    else if (s === 'topics') router.push('/phrases');
+    else if (s === 'size') router.push('/review');
+    else if (s === 'practice') {
+      setGuideStep('size');
+      router.push('/review');
+    }
+  }, [onboarded]);
+
+  if (!onboarded) return null;
+  const tour = () => {
+    router.dismissAll();
+    setGuideStep('tour');
+  };
+  if (step === 'levelup') return <LevelUp onTap={tour} />;
+  if (step === 'home' && a.addFab) {
+    return <GuideLayer holes={[grow(a.addFab, 8)]} hint={centre(a.addFab)} bubble={{ kind: 'welcome', text: t('guide.home') }} onSkip={skipGuide} />;
+  }
+  if (step === 'topics' && a.topicGrid) {
+    return (
+      <GuideLayer
+        holes={[grow(a.topicGrid, 0, 22)]}
+        hint={a.topicFirstTile ? centre(a.topicFirstTile) : undefined}
+        bubble={{ kind: 'welcome', text: t('guide.topics'), top: insets.top + 48 }}
+        chip={{ text: t('guide.chip.practice'), place: 'above' }}
+        onSkip={skipGuide}
+      />
+    );
+  }
+  if (step === 'size' && a.sizeTray) {
+    // review.tsx registers Practice now only once 5 has been tapped.
+    const next = a.practiceNow;
+    const target = next ?? a.size5;
+    return (
+      <GuideLayer
+        holes={[next ? grow(next, 0) : grow(a.sizeTray, 8, 28)]}
+        hint={target ? centre(target) : undefined}
+        bubble={{ kind: 'record', text: t('guide.size') }}
+        onSkip={skipGuide}
+      />
+    );
+  }
+  if (step === 'tour' && a.addFab) {
+    return (
+      <GuideLayer
+        holes={[...(a.podcastTab ? [grow(a.podcastTab, 0)] : []), grow(a.addFab, 8)]}
+        hint={centre(a.addFab)}
+        bubble={{ kind: 'record', text: t('guide.tour') }}
+        tapAnywhere={() => setGuideStep('free')}
+        onSkip={skipGuide}
+      />
+    );
+  }
+  if (step === 'free') {
+    return <GuideLayer holes={[]} dimOpacity={0.55} bubble={{ kind: 'proud', text: t('guide.free'), top: 300 }} tapAnywhere={() => setGuideStep('done')} onSkip={skipGuide} />;
+  }
+  return null;
+}
+
+/** Moment 6: pays the starter gift, then shows 1 → 2 with the blush. A failed request skips ahead. */
+function LevelUp({ onTap }: { onTap: () => void }) {
+  const { t, lang } = useT();
+  const { catalog: cached } = useProgressCache();
+  const [fetched, setFetched] = useState<api.CosmeticItem[] | null>(null);
+  const catalog = cached ?? fetched;
+  const [done, setDone] = useState<{ after: Progress; item: string } | null>(null);
+  const before = useRef(getGuideBefore());
+  useEffect(() => {
+    let live = true;
+    clearCelebration();
+    clearLevelUp();
+    api
+      .finishStarter()
+      .then((res) => {
+        applyProgress(res.progress);
+        clearLevelUp();
+        if (live) setDone({ after: res.progress, item: res.item });
+      })
+      .catch((err: unknown) => {
+        console.warn('finishing the starter failed', err);
+        if (live) onTap();
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A cold start can reach moment 6 before any screen loaded the catalog; without it the blush has no art.
+  const needCatalog = !cached;
+  useEffect(() => {
+    if (!needCatalog) return;
+    let live = true;
+    api
+      .getCosmeticsCatalog(lang)
+      .then((c) => {
+        if (live) setFetched(c.items);
+      })
+      .catch((err: unknown) => console.warn('loading the cosmetics catalog failed', err));
+    return () => {
+      live = false;
+    };
+  }, [needCatalog, lang]);
+  if (!done) return null;
+  return (
+    <>
+      <StarterFinish before={before.current} after={done.after} catalog={catalog ?? []} itemId={done.item} />
+      <GuideLayer
+        holes={[]}
+        dimOpacity={0}
+        bubble={{ kind: 'levelup', text: t('guide.levelup'), top: 560 }}
+        chip={{ text: t('guide.chip.podcast'), place: 'below' }}
+        tapAnywhere={onTap}
+        onSkip={skipGuide}
+      />
+    </>
+  );
+}

@@ -283,8 +283,13 @@ STARTER_ITEM = "face.blush_pink"
 
 def grant_starter(owner: str) -> dict:
     """The first-win gift. Owned for good; equipped only on the first grant,
-    so a replay never overrides what the user wears since."""
+    so a replay never overrides what the user wears since. A level 1 owner
+    is also topped up to level 2 once (key `first_run`), so the finish screen
+    always reads 1 to 2; replays pay 0."""
     item = _ITEMS[STARTER_ITEM]
+    snap = snapshot(owner)
+    if snap["level"] == 1:
+        award(owner, "first_run", max(0, xp_to_next(1) - snap["xp"]), 0)
     conn = connect()
     with conn:
         cur = conn.execute(

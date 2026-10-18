@@ -752,6 +752,7 @@ export default function VideoScreen() {
                     level={take.level}
                     onRecord={ladder.dock.onRecord}
                     recordLabel={ladder.dock.recordLabel}
+                    stageIndex={ladder.dock.stageIndex}
                     face={ladder.dock.face}
                     countIn={ladder.dock.countIn}
                     beatMs={ladder.dock.beatMs}

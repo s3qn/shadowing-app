@@ -45,7 +45,6 @@ export const he = {
   'player.previousLine': 'השורה הקודמת',
   'player.nextLine': 'השורה הבאה',
   'player.stopRecording': 'עצירת ההקלטה',
-  'player.recordMyTake': 'הקלטת הטייק שלי',
 
   'player.islandMenu': 'תפריט האי',
   'player.save': 'שמירה',
@@ -64,7 +63,7 @@ export const he = {
 
   'player.close': 'סגירה',
   'player.help': 'איך עושים את השלב הזה',
-  'player.startLadder': 'התחלת חמשת השלבים',
+  'player.shadow': 'שאדו',
   'player.recordNow': 'להקליט עכשיו',
 
   'player.off': 'כבוי',

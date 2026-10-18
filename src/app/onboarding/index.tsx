@@ -15,7 +15,7 @@ import { WelcomeStep } from '@/components/onboarding/welcome-step';
 import { PrismButton } from '@/components/prism';
 import { fonts } from '@/constants/fonts';
 import { Spacing, prism, tide, verb } from '@/constants/theme';
-import { ensureStarterIsland, getUsername } from '@/lib/api';
+import { getUsername } from '@/lib/api';
 import { hasSessionSync } from '@/lib/auth';
 import { previewAppLanguage, useDir, useT } from '@/lib/i18n';
 import { LANGUAGES } from '@/lib/languages';
@@ -27,6 +27,7 @@ import {
   getSettingsSync,
   setDailyGoalMinutes,
   setLearningLanguage,
+  setGuideStep,
   setOnboarded,
   setUnderstoodLanguage,
 } from '@/lib/settings';
@@ -76,7 +77,6 @@ export default function OnboardingScreen() {
   const [understand, setUnderstand] = useState<UnderstoodLanguage>(() => getSettingsSync().understoodLanguage);
   const [goal, setGoal] = useState<DailyGoalMinutes>(() => getSettingsSync().dailyGoalMinutes);
   const [micError, setMicError] = useState(false);
-  const [seedFailed, setSeedFailed] = useState(false);
   const leaving = useRef(false);
 
   // Previews the interface in whichever language is picked as "understood",
@@ -124,26 +124,15 @@ export default function OnboardingScreen() {
     else router.replace('/(tabs)');
   }
 
-  // "Let's start": seeds the three-line starter island and opens it with the
-  // guide on. A failure (offline) leaves the button live for a retry.
+  // "Let's start": saves the languages and arms the first-run guide on Home.
   async function start() {
     if (leaving.current) return;
     leaving.current = true;
-    setSeedFailed(false);
-    requestLoader(true);
     await saveAll(false);
-    try {
-      const { id } = await ensureStarterIsland(learning, understand, 1);
-      await setOnboarded(true);
-      if (router.canGoBack()) router.back();
-      else router.replace('/(tabs)');
-      router.push({ pathname: '/island/[id]', params: { id, starter: '1' } });
-    } catch (err: unknown) {
-      console.warn('starter island failed', err);
-      leaving.current = false;
-      setSeedFailed(true);
-    }
-    requestLoader(false);
+    await setGuideStep('home');
+    await setOnboarded(true);
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)');
   }
 
   // Sign-in is required: with no session, Skip never jumps past the account step.
@@ -289,7 +278,7 @@ export default function OnboardingScreen() {
         ) : null}
 
         {step === STEP_START ? (
-          <StarterStep onStart={() => void start()} onSkip={() => void finish()} failed={seedFailed} />
+          <StarterStep onStart={() => void start()} onSkip={() => void finish()} />
         ) : null}
       </SafeAreaView>
     </View>

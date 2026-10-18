@@ -463,6 +463,7 @@ export default function PodcastScreen() {
                   ringDisabled={ladder.dock.ringDisabled}
                   locked={ladder.active}
                   recordLabel={ladder.dock.recordLabel}
+                  stageIndex={ladder.dock.stageIndex}
                   speed={speedLive}
                   speedOn={Math.abs(speedLive - snapRate(getSettingsSync().defaultSpeed)) > 0.001}
                   onSpeed={onSpeedChip}

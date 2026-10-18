@@ -45,7 +45,6 @@ export const en = {
   'player.previousLine': 'Previous line',
   'player.nextLine': 'Next line',
   'player.stopRecording': 'Stop recording',
-  'player.recordMyTake': 'Record my take',
 
   'player.islandMenu': 'Island menu',
   'player.save': 'Save',
@@ -64,7 +63,7 @@ export const en = {
 
   'player.close': 'Close',
   'player.help': 'How this pass works',
-  'player.startLadder': 'Start the five stages',
+  'player.shadow': 'Shadow',
   'player.recordNow': 'Record now',
 
   'player.off': 'Off',

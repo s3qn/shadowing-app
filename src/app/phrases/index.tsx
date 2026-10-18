@@ -40,6 +40,7 @@ import { fonts } from '@/constants/fonts';
 import { Radius, Spacing, tide } from '@/constants/theme';
 import * as api from '@/lib/api';
 import { hapticSelection } from '@/lib/haptics';
+import { getGuideStep, setGuideStep, useGuideAnchor, useGuideStep } from '@/lib/guide';
 import { useDir, useT } from '@/lib/i18n';
 import { getSettingsSync, isGrammarLevel, setGrammarLevel, subscribeSettings, toIslandLanguage } from '@/lib/settings';
 
@@ -506,7 +507,12 @@ export default function PhrasesScreen() {
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
+  const guideTopics = useGuideStep() === 'topics';
+  const guideGrid = useGuideAnchor('topicGrid', guideTopics && !!topics);
+  const firstFresh = guideTopics ? topics?.find((x) => !x.added)?.id : undefined;
+  const firstTile = useGuideAnchor('topicFirstTile', !!firstFresh);
   const topicList = topics ? (
+    <View ref={guideGrid.ref} onLayout={guideGrid.onLayout} style={styles.fill}>
     <FlatList
       style={styles.fill}
       contentContainerStyle={[styles.list, hasGrammar && styles.listDeck]}
@@ -518,11 +524,13 @@ export default function PhrasesScreen() {
         const title = lang === 'he' ? (item.titleHe ?? item.title) : item.title;
         const he = lang !== 'he' && !!item.titleHe && item.titleHe !== item.title ? `${item.titleHe} · ` : '';
         const look = TOPIC_LOOK[item.id] ?? FALLBACK_LOOK;
-        return (
-          <PressScale
-            style={styles.tile}
-            accessibilityRole="button"
-            onPress={() => router.push({ pathname: '/phrases/build', params: { topic: item.id } })}>
+        const open = () => {
+          const guided = getGuideStep() === 'topics';
+          if (guided) setGuideStep('size');
+          router.push({ pathname: '/phrases/build', params: { topic: item.id, ...(guided ? { guide: 'size' } : {}) } });
+        };
+        const tile = (
+          <PressScale style={styles.tile} accessibilityRole="button" onPress={open}>
             <TopicTile look={look}>
               <Text style={styles.glyph}>{look.emoji}</Text>
               {item.added ? (
@@ -542,8 +550,16 @@ export default function PhrasesScreen() {
             </TopicTile>
           </PressScale>
         );
+        return item.id === firstFresh ? (
+          <View ref={firstTile.ref} onLayout={firstTile.onLayout} style={styles.tile}>
+            {tile}
+          </View>
+        ) : (
+          tile
+        );
       }}
     />
+    </View>
   ) : null;
 
   return (

@@ -7,7 +7,7 @@ import * as api from '@/lib/api';
  * navigates away. */
 const READY_HOLD_MS = 900;
 
-type BuildRoute = '/island/[id]' | '/podcast/[id]' | '/video/[id]';
+type BuildRoute = '/review' | '/island/[id]' | '/podcast/[id]' | '/video/[id]';
 
 /** Polls a building island every 2s, holds the finished one on screen for a
  * beat, then replaces the route with `route`. `onFail` gets the error text when
