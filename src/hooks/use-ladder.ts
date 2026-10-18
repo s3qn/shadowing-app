@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Easing, cancelAnimation, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
+import type { Highlight } from '@/components/word-highlight';
 import type { Line } from '@/lib/api';
 import { TAIL_MS, type useTake } from '@/hooks/use-take';
 import {
@@ -93,6 +94,8 @@ export type LadderStageProps = {
   line?: Line | null;
   /** Live mic level, 0..1, for the recording meter. */
   level?: SharedValue<number>;
+  /** The playing line's word highlight, so the stage's line lights up with the audio. */
+  highlight?: Highlight;
   fill: SharedValue<number>;
   hint: string;
   colour: string;

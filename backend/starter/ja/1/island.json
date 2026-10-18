@@ -1,0 +1,220 @@
+{
+ "language": "ja",
+ "set": 1,
+ "title": {
+  "en": "First steps",
+  "he": "צעדים ראשונים"
+ },
+ "lines": [
+  {
+   "ja": "こんにちは",
+   "kana": "こんにちは",
+   "romaji": "",
+   "gloss": {
+    "en": "Hello",
+    "he": "שלום"
+   },
+   "duration": 1.0616,
+   "timeline": [
+    {
+     "text": "コ",
+     "kana": "こ",
+     "start": 0.1,
+     "end": 0.3377,
+     "phrase": 0,
+     "high": false
+    },
+    {
+     "text": "ン",
+     "kana": "ん",
+     "start": 0.3377,
+     "end": 0.4088,
+     "phrase": 0,
+     "high": true
+    },
+    {
+     "text": "ニ",
+     "kana": "に",
+     "start": 0.4088,
+     "end": 0.5412,
+     "phrase": 0,
+     "high": true
+    },
+    {
+     "text": "チ",
+     "kana": "ち",
+     "start": 0.5412,
+     "end": 0.7019,
+     "phrase": 0,
+     "high": true
+    },
+    {
+     "text": "ワ",
+     "kana": "わ",
+     "start": 0.7019,
+     "end": 0.9616,
+     "phrase": 0,
+     "high": true
+    }
+   ],
+   "words": [
+    {
+     "text": "こんにちは",
+     "start": 0.0,
+     "end": 0.9616,
+     "ruby": [
+      {
+       "text": "こんにちは",
+       "rt": ""
+      }
+     ],
+     "pos": "particle"
+    }
+   ]
+  },
+  {
+   "ja": "ありがとう",
+   "kana": "ありがとう",
+   "romaji": "",
+   "gloss": {
+    "en": "Thank you",
+    "he": "תודה"
+   },
+   "duration": 1.0489,
+   "timeline": [
+    {
+     "text": "ア",
+     "kana": "あ",
+     "start": 0.1,
+     "end": 0.287,
+     "phrase": 0,
+     "high": false
+    },
+    {
+     "text": "リ",
+     "kana": "り",
+     "start": 0.287,
+     "end": 0.4076,
+     "phrase": 0,
+     "high": true
+    },
+    {
+     "text": "ガ",
+     "kana": "が",
+     "start": 0.4076,
+     "end": 0.5823,
+     "phrase": 0,
+     "high": false
+    },
+    {
+     "text": "ト",
+     "kana": "と",
+     "start": 0.5823,
+     "end": 0.7727,
+     "phrase": 0,
+     "high": false
+    },
+    {
+     "text": "オ",
+     "kana": "お",
+     "start": 0.7727,
+     "end": 0.9489,
+     "phrase": 0,
+     "high": false
+    }
+   ],
+   "words": [
+    {
+     "text": "ありがとう",
+     "start": 0.0,
+     "end": 0.9489,
+     "ruby": [
+      {
+       "text": "ありがとう",
+       "rt": ""
+      }
+     ],
+     "pos": "particle"
+    }
+   ]
+  },
+  {
+   "ja": "また明日",
+   "kana": "またあした",
+   "romaji": "",
+   "gloss": {
+    "en": "See you tomorrow",
+    "he": "נתראה מחר"
+   },
+   "duration": 1.0044,
+   "timeline": [
+    {
+     "text": "マ",
+     "kana": "ま",
+     "start": 0.1,
+     "end": 0.2836,
+     "phrase": 0,
+     "high": false
+    },
+    {
+     "text": "タ",
+     "kana": "た",
+     "start": 0.2836,
+     "end": 0.4539,
+     "phrase": 0,
+     "high": true
+    },
+    {
+     "text": "ア",
+     "kana": "あ",
+     "start": 0.4539,
+     "end": 0.5572,
+     "phrase": 1,
+     "high": false
+    },
+    {
+     "text": "シ",
+     "kana": "し",
+     "start": 0.5572,
+     "end": 0.6575,
+     "phrase": 1,
+     "high": true
+    },
+    {
+     "text": "タ",
+     "kana": "た",
+     "start": 0.6575,
+     "end": 0.9044,
+     "phrase": 1,
+     "high": true
+    }
+   ],
+   "words": [
+    {
+     "text": "また",
+     "start": 0.0,
+     "end": 0.4539,
+     "ruby": [
+      {
+       "text": "また",
+       "rt": ""
+      }
+     ],
+     "pos": "other"
+    },
+    {
+     "text": "明日",
+     "start": 0.4539,
+     "end": 0.9044,
+     "ruby": [
+      {
+       "text": "明日",
+       "rt": "あした"
+      }
+     ],
+     "pos": "noun"
+    }
+   ]
+  }
+ ]
+}

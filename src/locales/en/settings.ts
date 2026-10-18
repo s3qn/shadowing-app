@@ -130,7 +130,7 @@ export const en = {
   'settings.playback.paceSteady': 'Steady',
   'settings.playback.paceQuick': 'Quick',
   'settings.playback.paceFootnote':
-    'How long each stage announces itself and counts in, and how often Memorise and Say repeat. Calm: two repeats, longer counts. Quick: one repeat, short counts.',
+    'How long each stage announces itself and counts in, and how often Mumble and Read along repeat. Calm: two repeats, longer counts. Quick: one repeat, short counts.',
   'settings.playback.blindTake': 'Last take without the text',
   'settings.playback.blindTakeFootnote':
     'After the recorded take, one more take from memory with the sentence hidden. Off ends on the recorded take.',
@@ -173,7 +173,6 @@ export const en = {
 
   // Onboarding.
   'settings.onboarding.skip': 'Skip',
-  'settings.onboarding.next': 'Next',
   'settings.onboarding.continue': 'Continue',
   'settings.onboarding.gotIt': 'Got it',
   'settings.onboarding.getStarted': 'Get started',
@@ -195,23 +194,11 @@ export const en = {
   'settings.onboarding.goalHint5': 'A few sentences',
   'settings.onboarding.goalHint10': 'One island',
   'settings.onboarding.goalHint20': 'Deep practice',
-  'settings.onboarding.allSet': 'All set',
-  'settings.onboarding.ready': 'You’re ready',
-  'settings.onboarding.readyLine': 'Tell Echo Tail about your day and it becomes your first island, in {learn}, with {understand} beside it.',
-  'settings.onboarding.firstIsland': 'Your first island',
-  'settings.onboarding.firstIslandHint': 'Appears here after you record',
-  'settings.onboarding.recordFirstIsland': 'Record your first island',
-  'settings.onboarding.pickPodcast': 'Pick a podcast instead',
   // The pass kicker names the pass and the speed it plays at: "Pass 1 ·
   // Listen · 0.7×". Compare gives the speed the next round runs at instead.
   'settings.onboarding.passKicker': 'Pass {n} · {name} · {speed}×',
   'settings.onboarding.passKickerNext': 'Pass {n} · {name} · next time {speed}×',
   // The ladder overview: one row per pass, with the speed on the trailing side.
-  'settings.onboarding.ladderKicker': 'The method',
-  'settings.onboarding.ladderTitle': 'Five stages on every sentence',
-  'settings.onboarding.ladderLine': 'Each pass takes about a minute. The speed climbs as you keep up.',
-  'settings.onboarding.ladderAction': 'Show me',
-  'settings.onboarding.ladderSpeed': '{speed}×',
   'settings.onboarding.ladderListen': 'Text in view',
   'settings.onboarding.ladderMemorise': 'Read along, twice',
   'settings.onboarding.ladderSay': 'Say it with the voice',
@@ -224,11 +211,11 @@ export const en = {
   'settings.onboarding.passCompareHeadline': 'Hear yourself next to the voice',
   'settings.onboarding.passListenTitle': 'Listen',
   'settings.onboarding.passListenLine': 'Hear the sentence once, eyes on the text.',
-  'settings.onboarding.passMemoriseTitle': 'Memorise',
+  'settings.onboarding.passMemoriseTitle': 'Mumble',
   'settings.onboarding.passMemoriseLine': 'The voice plays it again. Follow the text and keep it.',
-  'settings.onboarding.passSayTitle': 'Say',
+  'settings.onboarding.passSayTitle': 'Read along',
   'settings.onboarding.passSayLine': 'Say it out loud in step with the voice, text in view.',
-  'settings.onboarding.passRecordTitle': 'Record',
+  'settings.onboarding.passRecordTitle': 'Shadow',
   'settings.onboarding.passRecordLine': 'The mic opens after the count. Say it a beat behind the voice.',
   'settings.onboarding.passCompareTitle': 'Compare',
   'settings.onboarding.passCompareLine': 'Hear the voice and your take together. Next time, a little faster.',

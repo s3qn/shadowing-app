@@ -830,7 +830,7 @@ export default function VideoScreen() {
         </View>
       )}
       {/* Under the video, so it stays in view while the ladder runs. */}
-      {ladder.stage ? <LadderStageView {...ladder.stage} top={fs ? 0 : playerSize.height} onHelp={onPassHelp} /> : null}
+      {ladder.stage ? <LadderStageView {...ladder.stage} highlight={highlight} top={fs ? 0 : playerSize.height} onHelp={onPassHelp} /> : null}
       {island ? (
         <PassHelpSheet
           open={helpOpen}

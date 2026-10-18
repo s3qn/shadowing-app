@@ -519,7 +519,7 @@ export default function PodcastScreen() {
           ) : null}
         </>
       )}
-      {ladder.stage ? <LadderStageView {...ladder.stage} top={0} onHelp={onPassHelp} /> : null}
+      {ladder.stage ? <LadderStageView {...ladder.stage} highlight={highlight} top={0} onHelp={onPassHelp} /> : null}
       {island ? (
         <PassHelpSheet
           open={helpOpen}

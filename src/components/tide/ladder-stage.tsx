@@ -257,6 +257,7 @@ function Card({ p, frame, hidden, maxH }: { p: LadderStageProps; frame: Frame; h
   const textStyle = useAnimatedStyle(() => ({ opacity: 1 - blocks.value }));
   const blockStyle = useAnimatedStyle(() => ({ opacity: blocks.value }));
   const rimStyle = useAnimatedStyle(() => ({ opacity: rim.value }));
+  const follow = frame === 'listen' || frame === 'say';
   const line = p.line ?? null;
   const words = line && line.words.length > 0 ? line.words : null;
   const units = useMemo(() => (words ? kinsokuUnits(words) : []), [words]);
@@ -300,6 +301,8 @@ function Card({ p, frame, hidden, maxH }: { p: LadderStageProps; frame: Frame; h
                       onLayout={noop}
                       showPosAndRomaji={false}
                       scale={pt / 22}
+                      highlight={follow ? p.highlight : undefined}
+                      litColor={XP_GOLD}
                     />
                   ))}
                 </View>

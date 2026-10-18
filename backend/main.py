@@ -31,6 +31,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from typing import Literal
 from urllib.parse import parse_qs
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
@@ -62,6 +63,7 @@ import review_session
 import user_profile
 import schedule
 import segment
+import starter
 import stats
 import store
 import suggest
@@ -1335,7 +1337,8 @@ def _run_calibration(src: Path, ref_path: Path, device: str) -> dict:
 
 def _run_clean(src: Path, ref_path: Path, profile, island_id: str, idx: int,
                line: dict, speed: float, span: tuple[int, int] | None,
-               lag_ms: int, line_start_ms: int, language: str = "ja") -> dict:
+               lag_ms: int, line_start_ms: int, language: str = "ja",
+               lenient: bool = False) -> dict:
     """Take the played line back out of a take, store both versions, score
     the take's timing against the line's words, and analyse mora length and
     pitch accent. Blocking, for the same reasons as _run_calibration."""
@@ -1367,7 +1370,7 @@ def _run_clean(src: Path, ref_path: Path, profile, island_id: str, idx: int,
     try:
         score = take_score.score_take(
             ref_audio, take_for_score, aec.SR, line["words"], speed, span,
-            anchor_ms, lag_ms, anchor,
+            anchor_ms, lag_ms, anchor, lenient,
         )
     except Exception:
         log.exception("take scoring failed island=%s idx=%d", island_id, idx)
@@ -1500,6 +1503,7 @@ async def upload_take(
             response = await asyncio.to_thread(
                 _run_clean, src, ref_path, profile, island_id, idx,
                 line, render_speed, span, lag_ms, line_start, island.get("language", "ja"),
+                island.get("source") == "starter",
             )
             try:
                 response["award"] = await asyncio.to_thread(
@@ -3042,3 +3046,38 @@ async def review_session_start(
     return await asyncio.to_thread(review_session.start, device,
                                    body.size if edit else _session_size(body.size),
                                    body.order, edit, body.language or None)
+
+
+class StarterBody(BaseModel):
+    language: Literal["ja", "es", "en"]
+    native: Literal["he", "en"]
+    set: Literal[1, 2]
+
+
+@app.post("/shadow/starter")
+async def starter_island(
+    body: StarterBody,
+    authorization: str | None = Header(None),
+    x_shadow_device: str = Header(""),
+) -> dict:
+    """Seed the first-run practice island from the committed template. No
+    synthesis and no create slot: three small wavs are copied."""
+    require_token(authorization)
+    device = _require_device(x_shadow_device)
+    if body.language == body.native:
+        raise HTTPException(400, "the learning language must differ from the native one")
+    island_id = await asyncio.to_thread(
+        starter.seed, device, body.language, body.native, body.set)
+    return {"id": island_id, "status": "ready"}
+
+
+@app.post("/shadow/starter/finish")
+async def starter_finish(
+    authorization: str | None = Header(None),
+    x_shadow_device: str = Header(""),
+) -> dict:
+    require_token(authorization)
+    device = _require_device(x_shadow_device)
+    owner = device
+    return {"progress": await asyncio.to_thread(progression.grant_starter, owner),
+            "item": progression.STARTER_ITEM}

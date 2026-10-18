@@ -1,0 +1,28 @@
+import type { en as enIntro } from '../en/intro';
+
+export const he = {
+  'intro.kicker': 'Echo Tail',
+  'intro.title': 'לומדים בהד, מתחילים עכשיו.',
+  'intro.body': 'תשמעו מילה ואז תגידו אותה בחזרה. לוקח פחות מדקה.',
+  'intro.welcomeBubble': 'מוכנים? אני אראה לכם איפה ללחוץ.',
+  'intro.start': 'מתחילים',
+  'intro.skip': 'דלג',
+  'intro.starterFailed': 'לא הצלחנו לפתוח את השיעור הראשון. בדקו את החיבור ונסו שוב.',
+  'intro.listenBubble': 'לחצו על האזנה ושמעו את המילה.',
+  'intro.recordBubble': 'עכשיו אמרו אותה בחזרה, הקלטה.',
+  'intro.proudBubble': 'אמרתם את שלושתן. בואו נראה מה זה הרוויח.',
+  'intro.continue': 'המשך',
+  'intro.finish.levelUp': 'עליית רמה',
+  'intro.finish.level': 'רמה {n}',
+  'intro.finish.before': 'לפני',
+  'intro.finish.on': '{item}, לבוש',
+  'intro.finish.xpLevel': 'רמה {n}',
+  'intro.finish.next': 'בחרו מה הלאה',
+  'intro.finish.easy': 'קל',
+  'intro.finish.medium': 'בינוני',
+  'intro.finish.hero': 'אי קל נוסף',
+  'intro.finish.heroSub': 'בוקר טוב, עוד 3 משפטים',
+  'intro.finish.heroFail': 'לא הצלחנו לפתוח את האי הבא. נסו שוב.',
+  'intro.finish.topic': 'בחרו נושא',
+  'intro.finish.record': 'הקליטו משפט משלכם',
+} as const satisfies Record<keyof typeof enIntro, string>;

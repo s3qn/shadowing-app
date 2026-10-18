@@ -6,21 +6,20 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { LanguagePicker } from '@/components/language-picker';
 import { GoalOptions } from '@/components/onboarding/goal-step';
-import { LadderStep } from '@/components/onboarding/ladder-step';
 import { MicArt } from '@/components/onboarding/mic-art';
 import { OnboardingSky } from '@/components/onboarding/onboarding-sky';
-import { PassStep } from '@/components/onboarding/pass-step';
-import { Confetti, FirstIslandCard, RecordGlow } from '@/components/onboarding/ready-art';
+import { StarterStep } from '@/components/onboarding/starter-step';
 import { StepAction, StepCopy, StepFrame } from '@/components/onboarding/step-frame';
 import { SignInStep } from '@/components/onboarding/sign-in-step';
 import { WelcomeStep } from '@/components/onboarding/welcome-step';
 import { PrismButton } from '@/components/prism';
 import { fonts } from '@/constants/fonts';
 import { Spacing, prism, tide, verb } from '@/constants/theme';
-import { getUsername } from '@/lib/api';
+import { ensureStarterIsland, getUsername } from '@/lib/api';
 import { hasSessionSync } from '@/lib/auth';
 import { previewAppLanguage, useDir, useT } from '@/lib/i18n';
 import { LANGUAGES } from '@/lib/languages';
+import { requestLoader } from '@/lib/loading-overlay';
 import {
   type DailyGoalMinutes,
   type LearningLanguage,
@@ -39,11 +38,8 @@ const STEP_LEARN = 2;
 const STEP_UNDERSTAND = 3;
 const STEP_MIC = 4;
 const STEP_GOAL = 5;
-const STEP_LADDER = 6;
-const STEP_PASS_FIRST = 7;
-const STEP_PASS_LAST = 11;
-const STEP_READY = 12;
-const LAST_STEP = STEP_READY;
+const STEP_START = 6;
+const LAST_STEP = STEP_START;
 
 /**
  * First-run flow: explains shadowing, picks the language to learn and the
@@ -80,6 +76,7 @@ export default function OnboardingScreen() {
   const [understand, setUnderstand] = useState<UnderstoodLanguage>(() => getSettingsSync().understoodLanguage);
   const [goal, setGoal] = useState<DailyGoalMinutes>(() => getSettingsSync().dailyGoalMinutes);
   const [micError, setMicError] = useState(false);
+  const [seedFailed, setSeedFailed] = useState(false);
   const leaving = useRef(false);
 
   // Previews the interface in whichever language is picked as "understood",
@@ -106,12 +103,10 @@ export default function OnboardingScreen() {
   // Saves, closes onboarding back to the one Home under it, then opens
   // `to` from there. Replacing with '/(tabs)' instead would stack a second
   // Home. The ref drops a second tap while the writes are in flight.
-  async function finish(to: 'home' | 'record' | 'podcast') {
-    if (leaving.current) return;
-    leaving.current = true;
+  async function saveAll(markOnboarded = true) {
     try {
       await Promise.all([
-        setOnboarded(true),
+        markOnboarded ? setOnboarded(true) : Promise.resolve(),
         setLearningLanguage(learning),
         setUnderstoodLanguage(understand),
         setDailyGoalMinutes(goal),
@@ -119,10 +114,36 @@ export default function OnboardingScreen() {
     } catch (err: unknown) {
       console.warn('saving onboarding failed', err);
     }
+  }
+
+  async function finish() {
+    if (leaving.current) return;
+    leaving.current = true;
+    await saveAll();
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)');
-    if (to === 'record') router.push('/record');
-    else if (to === 'podcast') router.navigate('/(tabs)/podcast');
+  }
+
+  // "Let's start": seeds the three-line starter island and opens it with the
+  // guide on. A failure (offline) leaves the button live for a retry.
+  async function start() {
+    if (leaving.current) return;
+    leaving.current = true;
+    setSeedFailed(false);
+    requestLoader(true);
+    await saveAll(false);
+    try {
+      const { id } = await ensureStarterIsland(learning, understand, 1);
+      await setOnboarded(true);
+      if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)');
+      router.push({ pathname: '/island/[id]', params: { id, starter: '1' } });
+    } catch (err: unknown) {
+      console.warn('starter island failed', err);
+      leaving.current = false;
+      setSeedFailed(true);
+    }
+    requestLoader(false);
   }
 
   // Sign-in is required: with no session, Skip never jumps past the account step.
@@ -131,7 +152,7 @@ export default function OnboardingScreen() {
       setStep(STEP_ACCOUNT);
       return;
     }
-    void finish('home');
+    void finish();
   }
 
   async function allowMic() {
@@ -254,7 +275,7 @@ export default function OnboardingScreen() {
               <StepAction
                 verb="listen"
                 label={t('settings.onboarding.continue')}
-                onPress={() => setStep(STEP_LADDER)}
+                onPress={() => setStep(STEP_START)}
               />
             }>
             <StepCopy
@@ -267,55 +288,8 @@ export default function OnboardingScreen() {
           </StepFrame>
         ) : null}
 
-        {step === STEP_LADDER ? <LadderStep onNext={() => setStep(STEP_PASS_FIRST)} /> : null}
-
-        {step >= STEP_PASS_FIRST && step <= STEP_PASS_LAST ? (
-          <PassStep
-            pass={(step - STEP_PASS_FIRST) as 0 | 1 | 2 | 3 | 4}
-            learning={learning}
-            understood={understand}
-            onNext={() => setStep(step + 1)}
-          />
-        ) : null}
-
-        {step === STEP_READY ? (
-          <>
-            <Confetti />
-            <StepFrame
-              footer={
-                <>
-                  <View style={styles.recordWrap}>
-                    <RecordGlow size={132} />
-                    <PrismButton
-                      shape="round"
-                      size={88}
-                      verb="speak"
-                      accessibilityLabel={t('settings.onboarding.recordFirstIsland')}
-                      onPress={() => void finish('record')}>
-                      <View style={styles.recordDot} />
-                    </PrismButton>
-                  </View>
-                  <Text style={styles.readyCaption}>{t('settings.onboarding.recordFirstIsland')}</Text>
-                  <StepAction
-                    verb="tools"
-                    on={false}
-                    label={t('settings.onboarding.pickPodcast')}
-                    onPress={() => void finish('podcast')}
-                  />
-                </>
-              }>
-              <StepCopy
-                kicker={t('settings.onboarding.allSet')}
-                kickerColour={tide.pos.verb}
-                title={t('settings.onboarding.ready')}
-                body={t('settings.onboarding.readyLine', {
-                  learn: t(`language.${learning}` as Key),
-                  understand: t(`language.${understand}` as Key),
-                })}
-              />
-              <FirstIslandCard />
-            </StepFrame>
-          </>
+        {step === STEP_START ? (
+          <StarterStep onStart={() => void start()} onSkip={() => void finish()} failed={seedFailed} />
         ) : null}
       </SafeAreaView>
     </View>
@@ -345,7 +319,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     maxWidth: 280,
   },
-  recordWrap: { alignItems: 'center', justifyContent: 'center' },
-  readyCaption: { fontFamily: fonts.ui, fontSize: 15, color: tide.textDim },
-  recordDot: { width: 28, height: 28, borderRadius: 14, backgroundColor: tide.record },
 });
