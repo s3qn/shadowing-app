@@ -25,7 +25,7 @@ import { hapticImpact } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
 import { COUNT_IN_BEAT_MS } from '@/lib/pass-programme';
 
-export type DockAnchorKey = 'speed' | 'repeat' | 'reading' | 'blind';
+export type DockAnchorKey = 'speed' | 'repeat' | 'reading' | 'blind' | 'play' | 'record';
 /** A control's box, relative to the dock's root View. Tray pills sit above the capsule, so their y is negative. */
 export type DockAnchor = { x: number; y: number; width: number };
 export type DockPill = {
@@ -248,6 +248,13 @@ export const CompactDock = memo(function CompactDock({
     const c = chip.current;
     if (c) report('speed', { x: capsule.current.x + c.x, y: capsule.current.y + c.y, width: c.width });
   }, [report]);
+  const ctl = useRef<Partial<Record<'play' | 'record', { x: number; y: number; width: number }>>>({});
+  const reportCtl = useCallback(() => {
+    for (const key of ['play', 'record'] as const) {
+      const c = ctl.current[key];
+      if (c) report(key, { x: capsule.current.x + c.x, y: capsule.current.y + c.y, width: c.width });
+    }
+  }, [report]);
   const reportPills = useCallback(() => {
     for (const [key, b] of Object.entries(pillBoxes.current)) {
       if (!b) continue;
@@ -322,6 +329,7 @@ export const CompactDock = memo(function CompactDock({
         onLayout={(e: LayoutChangeEvent) => {
           capsule.current = { x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y };
           reportChip();
+          reportCtl();
           reportPills();
         }}>
       <GlassPanel radius={Radius.pill} style={styles.capsule}>
@@ -331,17 +339,30 @@ export const CompactDock = memo(function CompactDock({
               <Glyph ch="‹" />
             </PrismFace>
           </DockPress>
-          <DockPress onPress={onToggle} disabled={ringDisabled} label={playing ? t('player.stop') : t('player.play')} pressed={0.94}>
+          <View
+            onLayout={(e) => {
+              const { x, y, width } = e.nativeEvent.layout;
+              ctl.current.play = { x, y, width };
+              reportCtl();
+            }}>
+            <DockPress onPress={onToggle} disabled={ringDisabled} label={playing ? t('player.stop') : t('player.play')} pressed={0.94}>
             <PrismFace shape="round" size={44} verb="listen" onT={playT} flat>
               {playing ? <View style={styles.stopSquare} /> : <View style={styles.playTriangle} />}
             </PrismFace>
           </DockPress>
+          </View>
           <DockPress onPress={onNext} disabled={nextDisabled} label={t('player.nextLine')}>
             <PrismFace shape="round" size={38} verb="listen" onT={off} flat>
               <Glyph ch="›" />
             </PrismFace>
           </DockPress>
-          <DockPress onPress={onRecord} disabled={face === 'dim'} label={recordLabel}>
+          <View
+            onLayout={(e) => {
+              const { x, y, width } = e.nativeEvent.layout;
+              ctl.current.record = { x, y, width };
+              reportCtl();
+            }}>
+            <DockPress onPress={onRecord} disabled={face === 'dim'} label={recordLabel}>
             <Animated.View pointerEvents="none" style={[styles.recordGlow, glowStyle]} />
             <PrismFace shape="round" size={38} verb="speak" onT={recT} flat>
               {face === 'count' ? (
@@ -354,6 +375,7 @@ export const CompactDock = memo(function CompactDock({
             </PrismFace>
             {countIn !== null ? <Animated.View pointerEvents="none" style={[styles.beatRing, beatStyle]} /> : null}
           </DockPress>
+          </View>
           {compact ? null : (
             <View
               onLayout={(e) => {

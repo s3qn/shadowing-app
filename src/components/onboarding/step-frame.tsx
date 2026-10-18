@@ -62,12 +62,14 @@ export function StepCopy({
   title,
   body,
   centered,
+  titleSize,
 }: {
   kicker?: string;
   kickerColour?: string;
   title: string;
   body?: string;
   centered?: boolean;
+  titleSize?: number;
 }) {
   const dir = useDir();
   // Centred copy still needs the writing direction: without it a headline
@@ -77,7 +79,7 @@ export function StepCopy({
   return (
     <View style={styles.copy}>
       {kicker ? <Text style={[styles.kicker, kickerColour ? { color: kickerColour } : null, align]}>{kicker}</Text> : null}
-      <Text style={[styles.title, align]}>{title}</Text>
+      <Text style={[styles.title, titleSize ? { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.18) } : null, align]}>{title}</Text>
       {body ? <Text style={[styles.body, align]}>{body}</Text> : null}
     </View>
   );

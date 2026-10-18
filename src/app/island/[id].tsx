@@ -86,6 +86,11 @@ import { alertSheet, confirmSheet } from '@/lib/confirm-sheet';
 import { hapticImpact, hapticSelection } from '@/lib/haptics';
 import { invalidateCachedIsland, peekCachedIsland, readCachedIsland, writeCachedIsland } from '@/lib/island-cache';
 import { requestLoader } from '@/lib/loading-overlay';
+import { clearLevelUp } from '@/lib/level-up-store';
+import { applyProgress, progressNow, useProgressCache } from '@/lib/progression';
+import type { Progress } from '@/lib/api';
+import { StarterFinish } from '@/components/onboarding/starter-finish';
+import { StarterGuide } from '@/components/onboarding/starter-guide';
 import { useIslandExport } from '@/hooks/use-island-export';
 import { getLastLine, peekLastLine, resumeLine, setLastLine } from '@/lib/last-line';
 import { useSkyStyle } from '@/lib/sky';
@@ -255,10 +260,10 @@ const noop = () => {};
 // languages: short code shown on the Blind dock tile and Home's language pill.
 
 export default function IslandScreen() {
-  const { id, morph, auto, line: ytLine } = useLocalSearchParams<{ id: string; morph?: string; auto?: string; line?: string }>(); // auto-practice, youtube-shadowing
+  const { id, morph, auto, line: ytLine, starter } = useLocalSearchParams<{ id: string; morph?: string; auto?: string; line?: string; starter?: string }>(); // auto-practice, youtube-shadowing
   const navigation = useNavigation();
   const sky = useSkyStyle();
-  const { t } = useT();
+  const { t, lang: uiLang } = useT();
   const dir = useDir(); // offline-islands
   // Whether the card morph that opened this island covered the screen at
   // mount. Never state: the morph's landing and cover-gone must not render
@@ -360,6 +365,16 @@ export default function IslandScreen() {
   // The Reading tile's popover and the tile's box, anchored like Blind's.
   const [readingPopOpen, setReadingPopOpen] = useState(false);
   const dockY = useRef(0);
+  const finishingStarter = useRef(false);
+  const starterBefore = useRef<Progress | null>(progressNow()); // progress when the guide began, for the level-up screen
+  const [fetchedCatalog, setFetchedCatalog] = useState<api.CosmeticItem[] | null>(null);
+  useEffect(() => {
+    // Home's copy may predate sign-in or be missing: read the real level now.
+    if (starter !== '1') return;
+    api.getProgress().then((p) => { starterBefore.current = p; }).catch(() => {});
+  }, [starter]);
+  const { catalog: starterCatalog } = useProgressCache();
+  const [starterDone, setStarterDone] = useState<{ after: Progress; item: string } | null>(null);
   // An open popover reads those refs at render time, so a tile, dock or width
   // change while one is open renders the screen once more. Closed, it is free.
   const popOpenRef = useRef(false);
@@ -367,6 +382,7 @@ export default function IslandScreen() {
     popOpenRef.current = speedPopOpen || repeatPopOpen || blindPopOpen || readingPopOpen;
   }, [speedPopOpen, repeatPopOpen, blindPopOpen, readingPopOpen]);
   const [, bumpAnchors] = useState(0);
+  const [, bumpGuide] = useState(0); // starter guide: re-place the spotlight when a dock control moves
   const anchorMoved = useCallback((moved: boolean) => {
     if (moved && popOpenRef.current) bumpAnchors((n) => n + 1);
   }, []);
@@ -374,6 +390,7 @@ export default function IslandScreen() {
     (key: DockAnchorKey, box: DockAnchor) => {
       const old = anchors.current[key];
       anchors.current[key] = box;
+      if (key === 'play' || key === 'record') bumpGuide((n) => n + 1);
       anchorMoved(!old || old.x !== box.x || old.y !== box.y || old.width !== box.width);
     },
     [anchorMoved],
@@ -770,6 +787,10 @@ export default function IslandScreen() {
   );
   const wasEchoTakePlaying = useRef(false);
   const echoActive = isActive(echoStep);
+  // A line played from the Explain sheet, or by Play under the starter guide
+  // outside a ladder run, plays once and parks at its top (watchLineEnd), so
+  // the guide never chases a player running on into the next lines.
+  const playsOnce = explainOpen || (starter === '1' && island?.source === 'starter' && !echoActive);
   // Outside a run the Blind setting decides; the ladder's passes decide it
   // themselves, keeping the sentence in view except for the blind take.
   const passText = textShownAt(echoStep, blindTake, finalTake);
@@ -778,7 +799,7 @@ export default function IslandScreen() {
   // (the crossing effect below), so no pause follows. The stop lands a status
   // or two after the crossing, and without this the countdown would flash
   // for that moment. With a 0s pause there is no pad to count down.
-  const stopsAtLineEnd = take.phase === 'recording' || explainOpen;
+  const stopsAtLineEnd = take.phase === 'recording' || playsOnce;
   // The line's status renders the screen only when something drawn from it
   // changes: playing, loaded, the duration, a finish, the breath and its
   // countdown second. Each 50ms position update runs onLineStatus (below)
@@ -1631,10 +1652,10 @@ export default function IslandScreen() {
       endTakeAfterLine();
       return;
     }
-    // Played from the Explain sheet: once, then parked at the top of the same
-    // line, whatever Repeat says. Advancing would change the line, and a line
-    // change closes the sheet.
-    if (explainOpen) {
+    // Played from the Explain sheet or under the starter guide: once, then
+    // parked at the top of the same line, whatever Repeat says. Advancing
+    // would change the line, and a line change closes the sheet.
+    if (playsOnce) {
       stopPlayback(player);
       void player.seekTo(0);
       scheduleAudioSessionRelease();
@@ -1711,9 +1732,9 @@ export default function IslandScreen() {
       }
       return;
     }
-    // A finish that slips past the crossing stop above while Explain is open
-    // still must not advance the line.
-    if (explainOpen) {
+    // A finish that slips past the crossing stop above (or a 0s pause, which
+    // has no crossing) still must not advance the line.
+    if (playsOnce) {
       void player.seekTo(0);
       scheduleAudioSessionRelease();
       return;
@@ -3732,6 +3753,32 @@ export default function IslandScreen() {
           onHelp: onPassHelp,
         };
 
+  // The starter island's guided first win. Continue pays the gift, shows the
+  // new progress and drops the deferred level-up pop-up (the next screen shows it).
+  async function finishStarterGuide() {
+    if (finishingStarter.current) return;
+    finishingStarter.current = true;
+    requestLoader(true);
+    try {
+      const res = await api.finishStarter();
+      applyProgress(res.progress);
+      clearLevelUp();
+      if (!starterCatalog) {
+        try {
+          setFetchedCatalog((await api.getCosmeticsCatalog(uiLang)).items);
+        } catch (err: unknown) {
+          console.warn('cosmetics catalog failed', err); // the finish screen copes with an empty one
+        }
+      }
+      setStarterDone({ after: res.progress, item: res.item });
+    } catch (err: unknown) {
+      console.warn('finishing the starter failed', err);
+      finishingStarter.current = false;
+      router.back();
+    }
+    requestLoader(false);
+  }
+
   const ringMode: RingMode = status.playing || pendingPlay ? (inBreath ? 'breath' : 'playing') : 'idle';
 
   return (
@@ -3781,6 +3828,7 @@ export default function IslandScreen() {
           onLayout={(e) => {
             const { y, height } = e.nativeEvent.layout;
             anchorMoved(y !== dockY.current);
+            if (starter === '1' && y !== dockY.current) bumpGuide((n) => n + 1);
             dockY.current = y;
             if (Number.isFinite(height) && height > 0) {
               // What the scene already holds for it: the last player's dock
@@ -3927,6 +3975,31 @@ export default function IslandScreen() {
         generation={chatGeneration}
         onPlaySentence={onExplainPlay}
       />
+      {starter === '1' && island.source === 'starter' ? (
+      <StarterGuide
+        enabled
+        anchors={anchors}
+        dockY={dockY}
+        sceneTop={screenInsets.top + HEADER_ROW_H}
+        dockTop={dockCover}
+        playing={ringMode !== 'idle'}
+        echoStep={echoStep}
+        stageActive={stageProps !== null}
+        idx={idx}
+        lineCount={island.lines.length}
+        takeAt={take.take?.recordedAt}
+        onFinish={() => void finishStarterGuide()}
+      />
+      ) : null}
+      {starterDone ? (
+        <StarterFinish
+          before={starterBefore.current}
+          after={starterDone.after}
+          catalog={starterCatalog ?? fetchedCatalog ?? []}
+          itemId={starterDone.item}
+          learning={island?.language ?? 'ja'}
+        />
+      ) : null}
     </View>
   );
 }

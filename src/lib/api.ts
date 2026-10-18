@@ -95,7 +95,7 @@ export type Speaker = { uuid: string; name: string; policy: string; styles: Spea
 export type NativeLanguage = 'he' | 'en';
 
 /** How an island was made. */ // youtube-shadowing
-export type IslandSource = 'voice' | 'phrases' | 'import' | 'podcast' | 'youtube' | 'grammar';
+export type IslandSource = 'voice' | 'phrases' | 'import' | 'podcast' | 'youtube' | 'grammar' | 'starter';
 
 export type IslandSummary = {
   id: string;
@@ -1103,6 +1103,24 @@ export async function finishReviewSession(body: {
 
 export async function getCosmeticsCatalog(ui: 'en' | 'he'): Promise<CosmeticsCatalog> {
   return json<CosmeticsCatalog>(await fetch(`${BASE}/cosmetics/catalog?ui=${ui}`, { headers: headers() }));
+}
+
+/** Seeds (or returns, per device) the three-line starter island for a language and set. */
+export async function ensureStarterIsland(language: string, native: string, set: 1 | 2): Promise<{ id: string }> {
+  return json<{ id: string; status: string }>(
+    await fetch(`${BASE}/starter`, {
+      method: 'POST',
+      headers: { ...headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language, native, set }),
+    }),
+  );
+}
+
+/** Grants the starter gift (face.blush_pink) and returns the fresh progress. */
+export async function finishStarter(): Promise<{ progress: Progress; item: string }> {
+  return json<{ progress: Progress; item: string }>(
+    await fetch(`${BASE}/starter/finish`, { method: 'POST', headers: headers() }),
+  );
 }
 
 export async function buyCosmetic(itemId: string): Promise<Progress> {

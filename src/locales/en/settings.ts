@@ -173,7 +173,6 @@ export const en = {
 
   // Onboarding.
   'settings.onboarding.skip': 'Skip',
-  'settings.onboarding.next': 'Next',
   'settings.onboarding.continue': 'Continue',
   'settings.onboarding.gotIt': 'Got it',
   'settings.onboarding.getStarted': 'Get started',
@@ -195,23 +194,11 @@ export const en = {
   'settings.onboarding.goalHint5': 'A few sentences',
   'settings.onboarding.goalHint10': 'One island',
   'settings.onboarding.goalHint20': 'Deep practice',
-  'settings.onboarding.allSet': 'All set',
-  'settings.onboarding.ready': 'You’re ready',
-  'settings.onboarding.readyLine': 'Tell Echo Tail about your day and it becomes your first island, in {learn}, with {understand} beside it.',
-  'settings.onboarding.firstIsland': 'Your first island',
-  'settings.onboarding.firstIslandHint': 'Appears here after you record',
-  'settings.onboarding.recordFirstIsland': 'Record your first island',
-  'settings.onboarding.pickPodcast': 'Pick a podcast instead',
   // The pass kicker names the pass and the speed it plays at: "Pass 1 ·
   // Listen · 0.7×". Compare gives the speed the next round runs at instead.
   'settings.onboarding.passKicker': 'Pass {n} · {name} · {speed}×',
   'settings.onboarding.passKickerNext': 'Pass {n} · {name} · next time {speed}×',
   // The ladder overview: one row per pass, with the speed on the trailing side.
-  'settings.onboarding.ladderKicker': 'The method',
-  'settings.onboarding.ladderTitle': 'Five stages on every sentence',
-  'settings.onboarding.ladderLine': 'Each pass takes about a minute. The speed climbs as you keep up.',
-  'settings.onboarding.ladderAction': 'Show me',
-  'settings.onboarding.ladderSpeed': '{speed}×',
   'settings.onboarding.ladderListen': 'Text in view',
   'settings.onboarding.ladderMemorise': 'Read along, twice',
   'settings.onboarding.ladderSay': 'Say it with the voice',
