@@ -21,8 +21,11 @@ ES_VOICE = 10011
 
 
 @pytest.fixture(autouse=True)
-def _init_db():
+def _init_db(monkeypatch, tmp_path):
     # A fresh device per test: a repeat pick on one device returns the old island.
+    # A fresh data dir too: _post runs the real build, which saves a shared
+    # phrase render that would turn a later test's build into a copy.
+    monkeypatch.setattr(store, "DATA_DIR", tmp_path)
     global DEV
     DEV = f"dddddddd-0000-4000-8000-{uuid.uuid4().hex[:12]}"
     store.init()

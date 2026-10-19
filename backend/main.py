@@ -553,26 +553,43 @@ async def _build_grammar(island_id: str, point: dict, speaker: int,
     log.info("island %s ready: %d grammar lines", island_id, made)
 
 
+def _script_language(text: str) -> str:
+    """A stored transcript's language from its script, standing in for
+    whisper's guess on a regenerate. Latin script cannot tell English from
+    Spanish, so it stays "" and the prompt says so."""
+    if re.search(r"[\u0590-\u05FF]", text):
+        return "he"
+    if re.search(r"[\u3040-\u30FF\u4E00-\u9FFF]", text):
+        return "ja"
+    return ""
+
+
 async def _build_island(island_id: str, audio_path: Path, complexity: str,
                         speaker: int, count: int, register: str = "polite",
                         learning: str = "ja", native: str = "en",
-                        topic: bool = False) -> None:
+                        topic: bool = False, transcript: str = "") -> None:
     """The whole pipeline, run in the background so the upload returns at
     once. `learning` is the island's own language (what the lines are
     written in); `language` below is whatever whisper hears the recording
-    itself spoken in, which only informs the writing prompt."""
+    itself spoken in, which only informs the writing prompt. A non-empty
+    `transcript` (regenerate) skips whisper: the first build already stored
+    what the recording says."""
     try:
-        store.set_stage(island_id, "transcribing")
-        result = await asyncio.to_thread(transcribe.transcribe, audio_path)
-        text = result.get("text", "")
-        language = result.get("language", "")
+        text, language = transcript, _script_language(transcript)
         if not text:
-            store.set_failed(
-                island_id, "Nothing could be transcribed from that recording.", "transcribe_empty"
-            )
-            return
-        store.set_transcript(island_id, text)
-        log.info("island %s transcript: %d chars, language=%s", island_id, len(text), language)
+            store.set_stage(island_id, "transcribing")
+            result = await asyncio.to_thread(transcribe.transcribe, audio_path)
+            text = result.get("text", "")
+            language = result.get("language", "")
+            if not text:
+                store.set_failed(
+                    island_id, "Nothing could be transcribed from that recording.",
+                    "transcribe_empty",
+                )
+                return
+            store.set_transcript(island_id, text)
+            log.info("island %s transcript: %d chars, language=%s",
+                     island_id, len(text), language)
 
         # voice-topic: expand the spoken topic into keywords, pull real
         # Tatoeba sentences as seeds for the generator.
@@ -1596,6 +1613,7 @@ async def regenerate(
     background.add_task(
         _build_island, island_id, wav, complexity, island["speaker"], count,
         island.get("register", "polite"), island.get("language", "ja"), island.get("native", "en"),
+        transcript=island.get("transcript") or "",
     )
     return {"id": island_id, "status": "working", "complexity": complexity}
 
@@ -1690,18 +1708,22 @@ async def word_gloss(word: str, authorization: str | None = Header(None)) -> dic
 @app.get("/shadow/explain-word")
 async def explain_word(word: str, sentence_ja: str, sentence_en: str = "",
                        language: str = "ja", native: str = "en",
-                       authorization: str | None = Header(None)) -> dict:
+                       authorization: str | None = Header(None),
+                       x_shadow_device: str = Header("")) -> dict:
     """How one word functions in one particular sentence. Cached in sqlite,
     keyed on (word, understood language + sentence_ja), since the same word
     in the same sentence answered in the same language always gets the same
-    answer."""
+    answer. A cache hit is free; a miss is a Claude call and takes an
+    `explain_word` slot from the daily cap."""
     require_token(authorization)
+    device = _require_device(x_shadow_device)
     # An English answer keeps the plain key it always had, so cached answers
     # from before other native languages existed still hit.
     cache_key = sentence_ja if native == "en" else f"{native}:{sentence_ja}"
     cached = await asyncio.to_thread(store.get_word_context, word, cache_key)
     if cached is not None:
         return {"context": cached}
+    _take_use_slot(device, "explain_word")
     context = await asyncio.to_thread(
         explain.word_context, word, sentence_ja, sentence_en, language=language, native=native
     )
@@ -1929,7 +1951,8 @@ def _claim_owner() -> None:
 DAILY_CAPS = {
     name: int(os.getenv(f"SHADOW_DAILY_{name.upper()}", str(default)))
     for name, default in (
-        ("explain", 100), ("word_audio", 400), ("podcast_search", 60), ("take", 200),
+        ("explain", 100), ("explain_word", 100), ("word_audio", 400),
+        ("podcast_search", 60), ("take", 200),
     )
 }
 
@@ -2130,13 +2153,18 @@ def phrases_search(language: str, ui: str = "en", q: str = "", category: str = "
 
 
 async def _build_phrases(island_id: str, texts: list[str], glosses: list[str], title: str,
-                         speaker: int, language: str, native: str) -> None:
+                         speaker: int, language: str, native: str,
+                         topic: str = "") -> None:
     """Voice a catalogue topic. No recording and no transcription: the lines
     are the catalogue's own phrases. A translator failure only costs the
-    native text, the island still becomes ready."""
+    native text, the island still becomes ready. With `topic` set, the
+    finished island is also kept as the shared render for (language, topic,
+    speaker, native), so the next person who picks it gets a copy instead of
+    a new synthesis."""
     try:
         store.set_stage(island_id, "speaking")
         translations = glosses
+        translated = True
         if native != "en":
             try:
                 translations = await asyncio.to_thread(
@@ -2144,7 +2172,7 @@ async def _build_phrases(island_id: str, texts: list[str], glosses: list[str], t
                 )
             except Exception:
                 log.exception("island %s: phrase translation failed", island_id)
-                translations = []
+                translations, translated = [], False
         lines = []
         for i, text in enumerate(texts):
             gloss = translations[i] if i < len(translations) else ""
@@ -2159,6 +2187,18 @@ async def _build_phrases(island_id: str, texts: list[str], glosses: list[str], t
     except Exception as exc:
         log.exception("island %s failed", island_id)
         store.set_failed(island_id, str(exc))
+        return
+    # Only a complete render is shared: a missing translation or a silent
+    # line would otherwise reach every later learner of this key. save_cache
+    # checks the stored lines again (count, idx and gloss).
+    if not topic or not translated or made < len(texts):
+        return
+    # The island is ready whatever happens below: a cache that cannot be
+    # written only means the next pick synthesises again.
+    try:
+        await asyncio.to_thread(starter.save_cache, island_id, language, topic, speaker, native)
+    except Exception:
+        log.exception("island %s: phrase cache not saved", island_id)
 
 
 @app.post("/shadow/phrases/import")
@@ -2204,6 +2244,17 @@ async def import_phrases(
             starter.seed_topic, device, language, native, topic, speaker)
         return {"id": island_id, "status": "ready"}
 
+    # Someone already had this topic rendered in this voice for this native
+    # language: copy their render. No slot, no synthesis.
+    # A copy that fails anyway falls through to a normal build.
+    if starter.has_cached(language, topic, speaker, native):
+        try:
+            island_id = await asyncio.to_thread(
+                starter.seed_cached, device, language, topic, speaker, native)
+            return {"id": island_id, "status": "ready"}
+        except Exception:
+            log.exception("phrase cache copy failed for %s/%s", language, topic)
+
     _take_build_slot(device, "create")
     island_id = store.create_island(
         "simple", speaker, language=language, native=native, source="phrases",
@@ -2212,7 +2263,7 @@ async def import_phrases(
     background.add_task(
         _build_phrases, island_id, [e["text"] for e in entries],
         [e.get("en", "") if native == "en" else "" for e in entries],
-        island_title, speaker, language, native,
+        island_title, speaker, language, native, topic=topic,
     )
     return {"id": island_id, "status": "pending"}
 

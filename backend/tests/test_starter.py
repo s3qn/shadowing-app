@@ -20,6 +20,13 @@ CASES = [(lang, t["id"]) for lang in ("ja", "en", "es")
          for t in phrase_catalog.catalog(lang)["topics"]]
 
 
+@pytest.fixture(autouse=True)
+def _own_data_dir(monkeypatch, tmp_path):
+    """Shared phrase renders land under store.DATA_DIR; a fresh one per test
+    keeps another test's render from making an import instant."""
+    monkeypatch.setattr(store, "DATA_DIR", tmp_path)
+
+
 def _dev() -> str:
     return f"user_{uuid.uuid4().hex}"
 

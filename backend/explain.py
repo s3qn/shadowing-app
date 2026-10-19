@@ -41,7 +41,10 @@ WORD_CONTEXT_TIMEOUT_S = 30.0
 # and can afford Sonnet, but a word gloss or an Explain answer is a couple of
 # short sentences that blocks a UI interaction, so this defaults to the
 # fastest model instead.
-CLI_MODEL = os.getenv("SHADOW_EXPLAIN_MODEL", "claude-haiku-4-5-20251001")
+CLI_MODEL = os.getenv("SHADOW_EXPLAIN_MODEL", "claude-haiku-5-5")
+# Haiku 5.5 bills its adaptive thinking as output, so these short glosses ask
+# for the lowest effort. Empty drops the flag (an older CLI without it).
+CLI_EFFORT = os.getenv("SHADOW_EXPLAIN_EFFORT", "low")
 CLI_DISALLOWED_TOOLS = "Bash,Read,Write,Edit,NotebookEdit,WebFetch,WebSearch,Task,Glob,Grep"
 # Measured on this machine: --safe-mode (skips CLAUDE.md discovery, hooks,
 # plugins, skills, MCP servers) roughly halves the CLI's own startup CPU time
@@ -49,10 +52,10 @@ CLI_DISALLOWED_TOOLS = "Bash,Read,Write,Edit,NotebookEdit,WebFetch,WebSearch,Tas
 # subsumes but which are kept for clarity. Auth and the model call itself are
 # unaffected.
 CLI_SAFE_MODE = True
-# Haiku 4.5 defaults to extended thinking in this CLI, which added several
-# seconds of hidden reasoning to a two-sentence answer (measured: ~5s of API
-# time with thinking on vs ~2s with it off, same prompt). These calls need a
-# quick factual gloss, not reasoning, so thinking is switched off.
+# Haiku defaults to extended thinking in this CLI, which added several
+# seconds of hidden reasoning to a two-sentence answer (measured on 4.5: ~5s
+# of API time with thinking on vs ~2s with it off, same prompt). These calls
+# need a quick factual gloss, not reasoning, so thinking is switched off.
 CLI_ENV_OVERRIDES = {"MAX_THINKING_TOKENS": "0"}
 
 MAX_HISTORY_TURNS = 6
@@ -178,6 +181,8 @@ def _cli_argv() -> list[str]:
     ]
     if CLI_SAFE_MODE:
         argv.append("--safe-mode")
+    if CLI_EFFORT:
+        argv += ["--effort", CLI_EFFORT]
     return argv
 
 
