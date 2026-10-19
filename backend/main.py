@@ -1052,6 +1052,7 @@ async def get_island(island_id: str, authorization: str | None = Header(None),
     require_token(authorization)
     device = _require_device(x_shadow_device)
     island = await asyncio.to_thread(_own_island, island_id, device)
+    island["known"] = await asyncio.to_thread(store.known_idxs, device, island_id)
     # A re-voice or regenerate rewrites lines while the phone polls this
     # route, so backfill only a settled island.
     if island["status"] == "ready":
@@ -2691,7 +2692,9 @@ async def get_progress(
 ) -> dict:
     require_token(authorization)
     device = _require_device(x_shadow_device)
-    return await asyncio.to_thread(progression.snapshot, device)
+    snap = await asyncio.to_thread(progression.snapshot, device)
+    snap["known_lines"] = await asyncio.to_thread(store.count_known, device)
+    return snap
 
 
 # cat-leaderboard routes
@@ -3079,11 +3082,13 @@ async def starter_finish(
 async def starter_start(
     language: str = Form(...),
     native: str = Form(...),
+    level: str = Form("new"),
     authorization: str | None = Header(None),
     x_shadow_device: str = Header(""),
 ) -> dict:
-    """The first-run starter island: seeded from the baked template, free and
-    instant. A repeat call returns the island the device already has."""
+    """The first-run starter island: seeded from the baked template for the
+    level pick, free and instant. A repeat call with the same level returns
+    the island the device already has; the other level seeds its own."""
     require_token(authorization)
     device = _require_device(x_shadow_device)
     if language not in ("ja", "es", "en"):
@@ -3092,11 +3097,68 @@ async def starter_start(
         raise HTTPException(400, "native must be 'he' or 'en'")
     if language == native:
         raise HTTPException(400, "the learning language must differ from the native one")
-    if not starter.has_intro(language):
+    if level not in starter.INTRO_LEVELS:
+        raise HTTPException(400, "level must be 'new' or 'some'")
+    if not starter.has_intro(language, level):
         raise HTTPException(404, "no starter island for that language")
     for existing in store.list_islands(device):
         if (existing["source"] == "starter" and existing["language"] == language
+                and existing["source_name"] == starter.intro_name(level)
                 and existing["status"] != "failed"):
             return {"id": existing["id"], "status": existing["status"]}
-    island_id = await asyncio.to_thread(starter.seed_intro, device, language, native)
+    island_id = await asyncio.to_thread(starter.seed_intro, device, language, native, level)
     return {"id": island_id, "status": "ready"}
+
+
+# --- bl58-easy-for-me ---
+
+
+def _known_line(island_id: str, idx: int, device: str) -> None:
+    """404 unless `device` owns the island and the line exists."""
+    island = _own_island(island_id, device)
+    if not any(l["idx"] == idx for l in island["lines"]):
+        raise HTTPException(404, "no such line")
+
+
+def _mark_known(device: str, island_id: str, idx: int) -> dict:
+    _known_line(island_id, idx, device)
+    award = None
+    if store.mark_known(device, island_id, idx) and store.has_line_take(device, island_id, idx):
+        award = progression.award_known(device, island_id, idx)
+    return {"known": store.known_idxs(device, island_id),
+            "total": store.count_known(device), "award": award}
+
+
+def _unmark_known(device: str, island_id: str, idx: int) -> dict:
+    _known_line(island_id, idx, device)
+    store.unmark_known(device, island_id, idx)
+    return {"known": store.known_idxs(device, island_id), "total": store.count_known(device)}
+
+
+@app.post("/shadow/islands/{island_id}/lines/{idx}/known")
+async def mark_known(
+    island_id: str,
+    idx: int,
+    authorization: str | None = Header(None),
+    x_shadow_device: str = Header(""),
+) -> dict:
+    """"Easy for me": the line leaves Practice now and the island's later
+    lines skip the prep passes. The award pays once per line, only when the
+    mark is new and the line was ever taken whole; otherwise `award` is
+    None. Returns the island's known idxs and the device's total."""
+    require_token(authorization)
+    device = _require_device(x_shadow_device)
+    return await asyncio.to_thread(_mark_known, device, island_id, idx)
+
+
+@app.delete("/shadow/islands/{island_id}/lines/{idx}/known")
+async def unmark_known(
+    island_id: str,
+    idx: int,
+    authorization: str | None = Header(None),
+    x_shadow_device: str = Header(""),
+) -> dict:
+    """Takes the mark back. Idempotent; a paid award stays paid."""
+    require_token(authorization)
+    device = _require_device(x_shadow_device)
+    return await asyncio.to_thread(_unmark_known, device, island_id, idx)

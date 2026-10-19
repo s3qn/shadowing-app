@@ -95,4 +95,12 @@ export const en = {
 
   'player.autoScrollDisabled': 'Tap to follow along',
   'player.autoScrollEnabled': 'Auto-scroll enabled',
+
+  // bl58-easy-for-me
+  'ladder.easy': 'Easy for me',
+  'ladder.easyMarked': 'Yours',
+  'ladder.easyOffer.yes': 'Skip them',
+  'ladder.easyOffer.no': 'Keep them',
+  'ladder.alreadyYours': '{count} already yours',
+  'ladder.easyFailed': 'Not saved. Check the connection.',
 };

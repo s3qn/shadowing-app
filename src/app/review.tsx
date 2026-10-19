@@ -2,7 +2,7 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { AppState, type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, FadeOut, type SharedValue, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -92,6 +92,7 @@ export default function ReviewScreen() {
   const [catalogue, setCatalogue] = useState<api.SessionCatalogueItem[] | null>(null);
   const [undo, setUndo] = useState<{ index: number; project: api.SessionProject } | null>(null);
   const [loadError, setLoadError] = useState('');
+  const retryAnchor = useGuideAnchor('sizeRetry', guideSize && !!plan && plan.count === 0 && !!loadError);
   const [starting, setStarting] = useState(false);
   const [count, setCount] = useState(0);
   // The picker never scrolls: rows that do not fit between the mix bar and Up first fold into a "+N more" line.
@@ -160,6 +161,18 @@ export default function ReviewScreen() {
       };
     }, [loadDefault]),
   );
+
+  // A failed load retries itself every few seconds and when the app comes back to the front, so it recovers once the network returns.
+  useEffect(() => {
+    if (!loadError) return;
+    const again = () => loadDefault(sizeRef.current);
+    const id = setInterval(again, 5000);
+    const sub = AppState.addEventListener('change', (next) => next === 'active' && again());
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [loadError, loadDefault]);
 
   useEffect(() => {
     if (!undo) return;
@@ -238,7 +251,11 @@ export default function ReviewScreen() {
             <Text style={[styles.headSub, dir.writing]}>{t('review.subtitle')}</Text>
           </View>
         ),
-        headerRight: () => <LadderHelpButton onPress={help} />,
+        headerRight: () => (
+          <View style={{ marginEnd: 12 }}>
+            <LadderHelpButton onPress={help} />
+          </View>
+        ),
       }}
     />
   );
@@ -262,7 +279,12 @@ export default function ReviewScreen() {
         {header}
         <View style={styles.center}>
           {loadError ? (
-            <Text style={[styles.hint, dir.writing]}>{loadError}</Text>
+            <>
+              <Text style={[styles.hint, dir.writing]}>{loadError}</Text>
+              <View ref={retryAnchor.ref} onLayout={retryAnchor.onLayout} collapsable={false}>
+                <PrismButton shape="pill" verb="listen" label={t('common.retry')} onPress={() => loadDefault(sizeRef.current)} />
+              </View>
+            </>
           ) : (
             <>
               <Text style={[styles.emptyTitle, dir.writing]}>{t('review.emptyTitle')}</Text>
@@ -823,7 +845,7 @@ const styles = StyleSheet.create({
   oneLine: { flexDirection: 'row', overflow: 'hidden', marginTop: 4 },
   hidden: { opacity: 0 },
   ellipsis: { position: 'absolute', bottom: 4, fontSize: 28, fontWeight: '600', color: tide.text, fontFamily: fonts.ui },
-  unit: { flexDirection: 'row' },
+  unit: { flexDirection: 'row', flexShrink: 0 },
   plain: { fontSize: 28, fontWeight: '600', color: tide.text, fontFamily: fonts.ui, marginTop: 4 },
   en: { fontSize: 14, lineHeight: 21, color: tide.textDim, fontFamily: fonts.ui },
   cta: { paddingHorizontal: 20, paddingTop: 12 },

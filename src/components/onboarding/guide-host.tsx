@@ -1,8 +1,9 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GuideLayer, type GuideHole } from '@/components/onboarding/guide-layer';
+import { GuideLayer, type GuideHole, guideBubbleHeight } from '@/components/onboarding/guide-layer';
 import { StarterFinish } from '@/components/onboarding/starter-finish';
 import * as api from '@/lib/api';
 import { getGuideBefore, getGuideStep, setGuideStep, useGuideAnchors, useGuideStep, type GuideBox } from '@/lib/guide';
@@ -29,6 +30,9 @@ const grow = (b: GuideBox, by: number, radius?: number): GuideHole => ({
 export function GuideHost() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  // bl58-easy-for-me: the sign-in screen's buttons stay reachable; an old levelup/tour/free step never covers them.
+  const pathname = usePathname();
   const step = useGuideStep();
   const a = useGuideAnchors();
   const onboarded = useSyncExternalStore(subscribeSettings, () => getSettingsSync().onboarded);
@@ -60,22 +64,44 @@ export function GuideHost() {
     }
   }, [onboarded]);
 
-  if (!onboarded) return null;
+  if (!onboarded || pathname === '/sign-in') return null;
   const tour = () => {
     router.dismissAll();
     setGuideStep('tour');
   };
   if (step === 'levelup') return <LevelUp onTap={tour} />;
   if (step === 'home' && a.addFab) {
-    return <GuideLayer holes={[grow(a.addFab, 8)]} hint={centre(a.addFab)} bubble={{ kind: 'welcome', text: t('guide.home') }} />;
+    // bl58-easy-for-me: an empty Home shows "No islands yet" where the bubble would sit, so the bubble goes above that text. With islands it sits over the profile and stats, clear of the island card it talks about.
+    // With islands it sits in the free band under the sort tray, clear of the profile, the stats and the island list.
+    const underHead = a.homeHead ? a.homeHead.y + a.homeHead.height + 2 : insets.top + 90;
+    const top = a.homeEmpty ? Math.max(insets.top + 44, a.homeEmpty.y - guideBubbleHeight('welcome', screenW) - 12) : underHead;
+    return (
+      <GuideLayer
+        holes={[grow(a.addFab, 8)]}
+        hint={centre(a.addFab)}
+        bubble={{ kind: 'welcome', text: [t('guide.home'), t('guide.home.b2'), t('guide.home.b3')], top }}
+      />
+    );
   }
   if (step === 'topics' && a.topicGrid) {
+    // The cat sits in the free strip under the grid: the title, the intro line and the tiles stay readable. The chip goes below it.
+    const bottomTop = screenH - insets.bottom - guideBubbleHeight('welcome', screenW) - 40;
     return (
       <GuideLayer
         holes={[grow(a.topicGrid, 0, 22)]}
         hint={a.topicFirstTile ? centre(a.topicFirstTile) : undefined}
-        bubble={{ kind: 'welcome', text: t('guide.topics'), top: insets.top + 48 }}
-        chip={{ text: t('guide.chip.practice'), place: 'above' }}
+        bubble={{ kind: 'welcome', text: [t('guide.topics'), t('guide.topics.b2')], top: bottomTop }}
+        chip={{ text: t('guide.chip.practice'), place: 'below' }}
+      />
+    );
+  }
+  if (step === 'size' && !a.sizeTray && a.sizeRetry) {
+    return (
+      <GuideLayer
+        holes={[grow(a.sizeRetry, 8)]}
+        hint={centre(a.sizeRetry)}
+        // Above the error line (two lines of 20 pt) so the cat never covers it.
+        bubble={{ kind: 'record', text: t('guide.size.offline'), top: Math.max(insets.top + 44, a.sizeRetry.y - guideBubbleHeight('record', screenW) - 24 - 56) }}
       />
     );
   }
@@ -88,7 +114,7 @@ export function GuideHost() {
         holes={[next ? grow(next, 0) : grow(a.sizeTray, 8, 28)]}
         hint={target ? centre(target) : undefined}
         // Below the count, its label and the bar: the cat never covers the big digit.
-        bubble={{ kind: 'record', text: t('guide.size'), top: next ? undefined : a.sizeTray.y + a.sizeTray.height + 185 }}
+        bubble={{ kind: 'record', text: [t('guide.size'), t('guide.size.b2'), t('guide.size.b3')], top: next ? undefined : a.sizeTray.y + a.sizeTray.height + 185 }}
       />
     );
   }
@@ -97,13 +123,13 @@ export function GuideHost() {
       <GuideLayer
         holes={[...(a.podcastTab ? [grow(a.podcastTab, 0)] : []), grow(a.addFab, 8)]}
         hint={centre(a.addFab)}
-        bubble={{ kind: 'record', text: t('guide.tour') }}
+        bubble={{ kind: 'record', text: [t('guide.tour'), t('guide.tour.b2')] }}
         tapAnywhere={() => setGuideStep('free')}
       />
     );
   }
   if (step === 'free') {
-    return <GuideLayer holes={[]} dimOpacity={0.55} bubble={{ kind: 'proud', text: t('guide.free'), top: 300 }} tapAnywhere={() => setGuideStep('done')} />;
+    return <GuideLayer holes={[]} dimOpacity={0.55} bubble={{ kind: 'proud', text: [t('guide.free'), t('guide.free.b2')], top: 300 }} tapAnywhere={() => setGuideStep('done')} />;
   }
   return null;
 }
@@ -158,7 +184,7 @@ function LevelUp({ onTap }: { onTap: () => void }) {
       <GuideLayer
         holes={[]}
         dimOpacity={0}
-        bubble={{ kind: 'levelup', text: t('guide.levelup'), top: 560 }}
+        bubble={{ kind: 'levelup', text: [t('guide.levelup'), t('guide.levelup.b2')], top: 560 }}
         chip={{ text: t('guide.chip.podcast'), place: 'below' }}
         tapAnywhere={onTap}
       />

@@ -285,6 +285,11 @@ function Card({ p, frame, hidden, maxH }: { p: LadderStageProps; frame: Frame; h
   const plain = { fontSize: pt, lineHeight: pt * 1.75 };
   return (
     <View style={[styles.card, { maxHeight: maxH }]}>
+      {p.chip ? (
+        <View style={styles.chipRow} pointerEvents="box-none">
+          {p.chip}
+        </View>
+      ) : null}
       {/* Remounted per line and per size step, so each one reports its height. */}
       <ScrollView
         key={`${key}|${pt}`}
@@ -644,6 +649,8 @@ export const LadderStageView = memo(function LadderStageView({ top, ...p }: Ladd
 const styles = StyleSheet.create({
   // Opaque and clipped: nothing of the player under it shows or pokes through.
   root: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, elevation: 20, overflow: 'hidden' },
+  // bl58-easy-for-me: the Easy chip's row at the card's top.
+  chipRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 8, paddingHorizontal: 12, zIndex: 6 },
   rail: {
     marginTop: 6,
     marginHorizontal: 16,

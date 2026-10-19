@@ -46,7 +46,7 @@ export function AddIslandSheet({ open, onClose }: { open: boolean; onClose: () =
           <GuideLayer
             holes={[{ ...box, radius: 16 }]}
             hint={{ x: box.x + box.width / 2, y: box.y + box.height / 2 }}
-            bubble={{ kind: 'record', text: t('guide.add'), top: 300 }}
+            bubble={{ kind: 'record', text: [t('guide.add'), t('guide.add.b2')], top: 300 }}
             chip={{ text: t('guide.chip.island'), place: 'below' }}
             onTapOutside={() => {
               setGuideStep('home');

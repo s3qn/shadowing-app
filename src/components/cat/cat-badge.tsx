@@ -72,7 +72,7 @@ function CatBadgeView({ level, xpIntoLevel, xpToNext, coins, equipped, username,
   );
 }
 
-/** Connected to the shared progress cache; renders nothing until the first load lands. */
+/** Connected to the shared progress cache; reserves its height until the first load lands. */
 export function CatBadge() {
   const router = useRouter();
   const { progress, catalog } = useProgress();
@@ -89,7 +89,8 @@ export function CatBadge() {
       };
     }, []),
   );
-  if (!progress || !catalog) return null;
+  // Reserve the row height so Home does not jump when progress lands (or never does, offline).
+  if (!progress || !catalog) return <View style={styles.placeholder} />;
   return (
     <CatBadgeView
       level={progress.level}
@@ -105,6 +106,7 @@ export function CatBadge() {
 
 const styles = StyleSheet.create({
   wrap: {},
+  placeholder: { height: 68 },
   panel: { flexDirection: 'row', alignItems: 'center', height: 68, paddingStart: 10, paddingEnd: 14, gap: 12, overflow: 'hidden' },
   sheen: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,255,255,0.04)' },
   glow: { position: 'absolute', start: -2, top: -6, width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(185,198,255,0.34)' },

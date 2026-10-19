@@ -94,4 +94,12 @@ export const he = {
 
   'player.autoScrollDisabled': 'הקשה כדי לעקוב',
   'player.autoScrollEnabled': 'גלילה אוטומטית פעילה',
+
+  // bl58-easy-for-me
+  'ladder.easy': 'קל לי',
+  'ladder.easyMarked': 'שלכם',
+  'ladder.easyOffer.yes': 'לדלג',
+  'ladder.easyOffer.no': 'להשאיר',
+  'ladder.alreadyYours': 'כבר שלכם: {count}',
+  'ladder.easyFailed': 'לא נשמר. בדקו את החיבור.',
 } satisfies Record<keyof typeof enPlayerTide, string>;

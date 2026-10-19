@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Easing, cancelAnimation, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
@@ -114,6 +115,8 @@ export type LadderStageProps = {
   finalOn?: boolean;
   /** False drops the Memorise and Say passes from the rail (the guide's first line). */
   prep?: boolean;
+  /** bl58-easy-for-me: the Easy chip at the card's top-right, so a run can be left with a mark. */
+  chip?: ReactNode;
   onJump: (i: number) => void;
   onEnd: () => void;
   /** The mic has closed on this take (Stop tapped, or the take ended and is saving). */

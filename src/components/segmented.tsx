@@ -70,7 +70,7 @@ function SegmentPill({
       accessibilityRole="tab"
       accessibilityState={{ selected: on }}
       onLayout={onLayoutX ? (e) => onLayoutX(e.nativeEvent.layout.x, e.nativeEvent.layout.width) : undefined}
-      style={fit ? undefined : styles.segment}>
+      style={fit ? styles.segmentFit : styles.segment}>
       <Animated.View style={[styles.pill, fit && styles.pillFit, scaleStyle]}>
         <LitPillCover height={SEGMENT_INNER_H} opacity={litOpacity} />
         <LitPillRim radius={SEGMENT_INNER_H / 2} opacity={litOpacity} />
@@ -161,6 +161,7 @@ const styles = StyleSheet.create({
   scrollTray: { overflow: 'hidden' },
   scrollContent: { flexDirection: 'row', gap: Spacing.sm },
   segment: { flex: 1 },
+  segmentFit: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   pill: {
     flex: 1,
     alignItems: 'center',
@@ -174,7 +175,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.05)',
     backgroundColor: prism.tray.pillFill,
   },
-  pillFit: { flex: 0, paddingHorizontal: Spacing.md },
+  pillFit: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: Spacing.md },
   pillText: { fontSize: PILL_LABEL_SIZE, fontWeight: '600', fontFamily: fonts.ui },
   description: { fontSize: 13, lineHeight: 18, color: tide.textDim, fontFamily: fonts.ui },
 });

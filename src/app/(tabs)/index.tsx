@@ -266,6 +266,8 @@ export default function IslandsScreen() {
   // due again. `dueIds` below adds islands never practiced at all, which the
   // backend never lists (schedule.py only tracks islands it has seen).
   const [fetchedDueIds, setFetchedDueIds] = useState<Set<string>>(new Set());
+  // False until the schedule answers (or fails), so the card shows a dash instead of a 0 that pops to 2.
+  const [dueReady, setDueReady] = useState(false);
   const reducedMotion = useReducedMotion();
   // The list has two shapes. The wheel (search closed): a pad above the first
   // card and below the last one centres any card, snapping, scale and dim,
@@ -617,7 +619,9 @@ export default function IslandsScreen() {
       });
       void api.getDueToday().then((rows) => {
         if (alive) setFetchedDueIds(new Set(rows.map((r) => r.island_id)));
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => {
+        if (alive) setDueReady(true);
+      });
       return () => {
         alive = false;
         setFocused(false);
@@ -626,6 +630,9 @@ export default function IslandsScreen() {
   );
   // Only while Home is on top: Record, Import or YouTube from the add sheet sends the guide back to 'home' under them.
   const fab = useGuideAnchor('addFab', focused && (guideStep === 'home' || guideStep === 'tour'));
+  // bl58-easy-for-me: where "No islands yet" sits, so the guide's bubble keeps clear of it.
+  const headAnchor = useGuideAnchor('homeHead', focused && guideStep === 'home');
+  const emptyAnchor = useGuideAnchor('homeEmpty', focused && guideStep === 'home');
 
   // Keep polling only while some island is neither ready nor failed, so the
   // row flips to ready on its own and an idle Home makes no requests.
@@ -780,14 +787,16 @@ export default function IslandsScreen() {
 
   // Built once per change of what it shows, not per Home render: the header
   // re-renders whenever it gets new options.
+  // The search button sits at the reading start: left in English, right in Hebrew.
+  const searchSide = dir.rtl ? 'headerRight' : 'headerLeft';
   const screenOptions = useMemo(
     () => ({
       headerStyle: { backgroundColor: sky.top },
       headerTintColor: tide.text,
       headerShadowVisible: false,
-      headerLeft: () => (
+      [searchSide]: () => (
         // prism-home: edited region
-        <Animated.View style={searchButtonStyle} pointerEvents={searchOpen ? 'none' : 'auto'}>
+        <Animated.View style={[searchButtonStyle, { marginHorizontal: 12 }]} pointerEvents={searchOpen ? 'none' : 'auto'}>
           <PrismButton
             shape="round"
             size={prism.sizes.roundSm}
@@ -800,7 +809,7 @@ export default function IslandsScreen() {
         // prism-home: end
       ),
     }),
-    [sky.top, searchOpen, openSearch, searchButtonStyle, t],
+    [sky.top, searchOpen, openSearch, searchButtonStyle, t, searchSide],
   );
 
   const wheel = shape.wheel;
@@ -939,9 +948,9 @@ export default function IslandsScreen() {
         grow={searchGrow}
         rowH={searchRowH}
       />
-      <View style={styles.headerFixed}>
+      <View ref={headAnchor.ref} onLayout={headAnchor.onLayout} collapsable={false} style={styles.headerFixed}>
         <CatBadge />
-        <PracticeCard log={log} dueCount={readyDueCount} onPractice={() => router.push('/review')} onDrive={startDrive} />
+        <PracticeCard log={log} dueCount={dueReady && !loading ? readyDueCount : null} onPractice={() => router.push('/review')} onDrive={startDrive} />
         {/* pill-tray-tab-bar: sort row start */}
         <SortRow sort={sort} onSort={setSort} labels={SORT_LABEL} />
         {/* pill-tray-tab-bar: sort row end */}
@@ -976,6 +985,8 @@ export default function IslandsScreen() {
         decelerationRate={shape.wheel ? 'fast' : 'normal'}
         disableIntervalMomentum={shape.wheel}
         getItemLayout={(_, index) => ({ length: STEP, offset: (shape.wheel ? wheelPad : LIST_TOP) + index * STEP, index })}
+        // bl58-easy-for-me: the header loading moves the empty text; the guide's bubble follows it.
+        onContentSizeChange={emptyAnchor.onLayout}
         refreshControl={
           <RefreshControl refreshing={loading} onRefresh={load} tintColor={tide.textDim} />
         }
@@ -985,7 +996,7 @@ export default function IslandsScreen() {
               <CatConstellation />
             </View>
           ) : (
-            <View style={styles.center}>
+            <View ref={emptyAnchor.ref} onLayout={emptyAnchor.onLayout} style={styles.center}>
               <Text style={[styles.empty, { color: tide.textDim }]}>
                 {error
                   ? error
@@ -996,13 +1007,26 @@ export default function IslandsScreen() {
               {!error && !query.trim() && visibleIslands.length === 0 ? (
                 <Text style={[styles.empty, { color: tide.textDim }]}>{t('home.noIslandsHint')}</Text>
               ) : null}
+              {error ? (
+                <PrismButton
+                  shape="pill"
+                  verb="tools"
+                  label={t('common.retry')}
+                  accessibilityLabel={t('common.retry')}
+                  containerStyle={{ marginTop: Spacing.lg }}
+                  onPress={() => {
+                    setLoading(true);
+                    void load();
+                  }}
+                />
+              ) : null}
             </View>
           )
         }
         renderItem={renderIsland}
       />
       {/* prism-home: edited region */}
-      <View ref={fab.ref} onLayout={fab.onLayout} style={styles.fab}>
+      <View ref={fab.ref} onLayout={fab.onLayout} style={[styles.fab, dir.rtl && styles.fabRtl]}>
         <PrismButton
           shape="round"
           size={prism.sizes.bigRound}
@@ -1663,4 +1687,6 @@ const styles = StyleSheet.create({
     right: Spacing.lg,
     bottom: 96,
   },
+  // Hebrew cards read from the right, so the button moves to the left corner.
+  fabRtl: { right: undefined, left: Spacing.lg },
 });

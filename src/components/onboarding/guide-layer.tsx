@@ -10,7 +10,7 @@ import {
   RadialGradient,
   Skia,
 } from '@shopify/react-native-skia';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
@@ -28,8 +28,8 @@ import { fonts } from '@/constants/fonts';
 
 import bubbles from '../../../assets/images/guide/guide-bubbles.json';
 
-/** A lit area in window coordinates. `radius` defaults to a pill (h / 2). */
-export type GuideHole = { x: number; y: number; width: number; height: number; radius?: number };
+/** A lit area in window coordinates. `radius` defaults to a pill (h / 2). `aside`: lit and tappable, but no say in the bubble's place. */
+export type GuideHole = { x: number; y: number; width: number; height: number; radius?: number; aside?: boolean };
 
 export type GuideLayerProps = {
   /** 0, 1 or 2 lit areas, already inflated to what should show. */
@@ -40,13 +40,15 @@ export type GuideLayerProps = {
   hint?: { x: number; y: number };
   /** The hint has been used: the mid ring dips once and the group fades. */
   stopped?: boolean;
-  bubble: { kind: GuideKind; text: string; top?: number };
+  /** One bubble, or the moment's pages in order: a tap outside the holes turns to the next. */
+  bubble: { kind: GuideKind; text: string | string[]; top?: number };
+  /** Shows on every page of the bubble. */
   chip?: { text: string; place: 'below' | 'above' };
   /** Dim strength, 0.45 by default. */
   dimOpacity?: number;
-  /** When set, one full-screen press target sits over the dim. */
+  /** When set, one full-screen press target sits over the dim. Fires on the bubble's last page only. */
   tapAnywhere?: () => void;
-  /** A tap outside the holes while they stay touchable (the island's second prep bubble). */
+  /** A tap outside the holes while they stay touchable, on the bubble's last page (the add sheet closes). */
   onTapOutside?: () => void;
   /** False fades the dim out and hides the hint and bubble (the real run is on screen). */
   enabled?: boolean;
@@ -62,6 +64,13 @@ const GLOW_R = 48;
 const OUTER_R = 34;
 const MID_R = 23;
 const BUBBLE_SIDE = 60;
+
+/** The bubble's height as GuideLayer draws it: 60 pt narrower than the screen, at the art's aspect. */
+export function guideBubbleHeight(kind: GuideKind, screenW: number): number {
+  const bw = Math.max(0, screenW - BUBBLE_SIDE);
+  const spec = bubbles[kind];
+  return (bw * spec.size[1]) / spec.size[0];
+}
 
 /** A finite value in [0, 1], or 0. */
 function unit(v: number): number {
@@ -160,6 +169,16 @@ export function GuideLayer(p: GuideLayerProps) {
   const reduced = useReducedMotion();
   const { width: W, height: H } = useWindowDimensions();
   const enabled = p.enabled !== false;
+
+  // The bubble's pages. The page is kept against the first text, so a new moment starts on page 1
+  // while a hole that moves within the moment (Practice's 5, then Practice now) keeps the page.
+  const texts = Array.isArray(p.bubble.text) ? p.bubble.text : [p.bubble.text];
+  const first = texts[0] ?? '';
+  const [paged, setPaged] = useState({ key: first, page: 0 });
+  const page = paged.key === first ? Math.min(paged.page, texts.length - 1) : 0;
+  const last = page >= texts.length - 1;
+  const text = texts[page] ?? first;
+  const turn = () => setPaged({ key: first, page: page + 1 });
 
   const flat = flatten([...p.holes, ...(p.seeThrough ?? [])].slice(0, 2));
   const key = flat.join(',');
@@ -264,9 +283,8 @@ export function GuideLayer(p: GuideLayerProps) {
 
   // The bubble: 60 pt narrower than the screen, on the side away from the hole.
   const bw = Math.max(0, W - BUBBLE_SIDE);
-  const spec = bubbles[p.bubble.kind];
-  const bh = (bw * spec.size[1]) / spec.size[0];
-  const lead = p.holes.reduce<GuideHole | null>((a, b) => (!a || b.y < a.y ? b : a), null);
+  const bh = guideBubbleHeight(p.bubble.kind, W);
+  const lead = p.holes.filter((h) => !h.aside).reduce<GuideHole | null>((a, b) => (!a || b.y < a.y ? b : a), null);
   const bubbleLeft = lead && lead.x > W / 2 ? 50 : 10;
   const bubbleTop = p.bubble.top ?? (lead ? (lead.y > 400 ? lead.y - bh - 24 : lead.y + lead.height + 22) : 300);
   const chipLeft = bubbleLeft + 0.46 * bw;
@@ -317,15 +335,12 @@ export function GuideLayer(p: GuideLayerProps) {
           </Canvas>
         </View>
       ) : null}
-      {p.tapAnywhere ? <Pressable style={StyleSheet.absoluteFill} onPress={p.tapAnywhere} /> : null}
-      {enabled && !p.tapAnywhere ? blockers(p.holes, H, p.onTapOutside) : null}
+      {p.tapAnywhere ? <Pressable style={StyleSheet.absoluteFill} onPress={last ? p.tapAnywhere : turn} /> : null}
+      {enabled && !p.tapAnywhere ? blockers(p.holes, H, last ? p.onTapOutside : turn) : null}
       {enabled ? (
         <>
-          <View
-            key={p.bubble.text}
-            style={[styles.bubble, { top: bubbleTop, left: bubbleLeft, width: bw }]}
-            pointerEvents="none">
-            <GuideBubble kind={p.bubble.kind} text={p.bubble.text} width={bw} />
+          <View key={text} style={[styles.bubble, { top: bubbleTop, left: bubbleLeft, width: bw }]} pointerEvents="none">
+            <GuideBubble kind={p.bubble.kind} text={text} width={bw} />
           </View>
           {p.chip ? (
             <View style={[styles.chip, { top: chipTop, left: chipLeft }]} pointerEvents="none">

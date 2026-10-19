@@ -23,12 +23,14 @@ import { requestLoader } from '@/lib/loading-overlay';
 import {
   type DailyGoalMinutes,
   type LearningLanguage,
+  type StarterLevel,
   type UnderstoodLanguage,
   getSettingsSync,
   setDailyGoalMinutes,
   setLearningLanguage,
   setGuideStep,
   setOnboarded,
+  setStarterLevel,
   setUnderstoodLanguage,
 } from '@/lib/settings';
 import { type Key } from '@/locales/en';
@@ -124,11 +126,12 @@ export default function OnboardingScreen() {
     else router.replace('/(tabs)');
   }
 
-  // "Let's start": saves the languages and arms the first-run guide on Home.
-  async function start() {
+  // A level pill: saves the languages and the pick, then arms the first-run guide on Home.
+  async function start(level: StarterLevel) {
     if (leaving.current) return;
     leaving.current = true;
     await saveAll(false);
+    await setStarterLevel(level);
     await setGuideStep('home');
     await setOnboarded(true);
     if (router.canGoBack()) router.back();
@@ -278,7 +281,7 @@ export default function OnboardingScreen() {
         ) : null}
 
         {step === STEP_START ? (
-          <StarterStep onStart={() => void start()} onSkip={() => void finish()} />
+          <StarterStep onStart={(level) => void start(level)} onSkip={() => void finish()} />
         ) : null}
       </SafeAreaView>
     </View>

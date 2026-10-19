@@ -1,5 +1,5 @@
 import { memo, type ReactNode, useMemo, useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { type Highlight, useWordInk, wordIntensity } from '@/components/word-highlight';
@@ -100,7 +100,7 @@ export const RubyWord = memo(function RubyWord({
     [big, sc],
   );
   const rtSize = useMemo(
-    () => (big ? scaled(styles.rtBig, sc) : sc === 1 ? null : scaled({ fontSize: 10, lineHeight: 13 }, sc)),
+    () => (big ? scaled(styles.rtBig, sc) : sc === 1 ? null : scaled({ fontSize: 10, lineHeight: RT_LINE }, sc)),
     [big, sc],
   );
   const romajiSize = useMemo(() => (sc === 1 ? null : scaled({ fontSize: 9, lineHeight: 11 }, sc)), [sc]);
@@ -191,7 +191,10 @@ export const RubyWord = memo(function RubyWord({
           })
         ) : (
           <>
-            {showRuby ? <Text style={[styles.rt, rtSize]}>{''}</Text> : null}
+            {/* The empty ruby row as a sized box: an empty Text measures 0 tall
+                on some platforms, which lifted a plain word (か。) above its
+                neighbours' baseline. */}
+            {showRuby ? <View style={{ height: rtSize?.lineHeight ?? RT_LINE }} /> : null}
             <Animated.Text
               style={[styles.base, baseSize, baseInk, ink]}
               onLayout={
@@ -222,6 +225,7 @@ export const RubyWord = memo(function RubyWord({
 /** Height of the pitch strip over a word: the only space pitch adds. */
 const STRIP = 6;
 const BASE_LINE = 32;
+const RT_LINE = 13;
 
 /** A font size and line height pair, each multiplied by `k`. */
 function scaled(v: { fontSize?: number; lineHeight?: number }, k: number) {
@@ -277,7 +281,7 @@ const styles = StyleSheet.create({
   rubyRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   plain: { flexDirection: 'column', justifyContent: 'flex-end' },
   segment: { alignItems: 'center', flexShrink: 1, maxWidth: '100%' },
-  rt: { fontFamily: fonts.serifJp, fontSize: 10, lineHeight: 13, includeFontPadding: false },
+  rt: { fontFamily: fonts.serifJp, fontSize: 10, lineHeight: RT_LINE, includeFontPadding: false },
   base: { fontFamily: fonts.serifJp, fontSize: 22, lineHeight: BASE_LINE, includeFontPadding: false },
   grammar: { fontWeight: '600' },
   posBar: { height: 2, borderRadius: 1, marginTop: 2, alignSelf: 'stretch' },

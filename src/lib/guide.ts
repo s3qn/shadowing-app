@@ -13,7 +13,15 @@ export function getGuideStep(): GuideStep {
 }
 
 export function setGuideStep(step: GuideStep): void {
+  if (step === 'done' || step === 'home') easyTaps = 0;
   if (getGuideStep() !== step) void saveStep(step);
+}
+
+/** bl58-easy-for-me: Easy taps on the guide's island, memory only. The second one ends the island. Returns the new count. */
+let easyTaps = 0;
+export function noteGuideEasyTap(): number {
+  easyTaps += 1;
+  return easyTaps;
 }
 
 export function useGuideStep(): GuideStep {
@@ -22,7 +30,20 @@ export function useGuideStep(): GuideStep {
 
 /** A box in window coordinates. */
 export type GuideBox = { x: number; y: number; width: number; height: number };
-export type GuideKey = 'addFab' | 'addPhrases' | 'podcastTab' | 'topicGrid' | 'topicFirstTile' | 'sizeTray' | 'size5' | 'practiceNow' | 'lineCard';
+export type GuideKey =
+  | 'addFab'
+  | 'addPhrases'
+  | 'podcastTab'
+  | 'topicGrid'
+  | 'topicFirstTile'
+  | 'sizeTray'
+  | 'size5'
+  | 'practiceNow'
+  | 'sizeRetry' // the Retry on Practice's offline error, lit instead of the size tray
+  | 'lineCard'
+  | 'easyChip' // bl58-easy-for-me
+  | 'homeHead' // bl58-easy-for-me: Home's profile, stats and sort tray block, so the cat sits under it
+  | 'homeEmpty'; // bl58-easy-for-me: Home's "No islands yet" text, so the bubble keeps clear of it
 
 let anchors: Partial<Record<GuideKey, GuideBox>> = {};
 const listeners = new Set<() => void>();

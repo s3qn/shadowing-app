@@ -81,12 +81,14 @@ export default function PodcastScreen() {
 
   const [catalog, setCatalog] = useState<api.PodcastCatalog | null>(null);
   const [catalogError, setCatalogError] = useState('');
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<api.PodcastShow[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sectionListRef = useRef<SectionList<api.PodcastShow, SectionData>>(null);
@@ -104,7 +106,7 @@ export default function PodcastScreen() {
       .podcastCatalog(toIslandLanguage(learningLanguage), lang)
       .then(setCatalog)
       .catch((e) => setCatalogError(e instanceof Error ? e.message : t('home.podcastCatalogError')));
-  }, [learningLanguage, lang, t]);
+  }, [learningLanguage, lang, t, catalogAttempt]);
 
   useEffect(() => () => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -128,7 +130,7 @@ export default function PodcastScreen() {
         .catch((e) => setSearchError(e instanceof Error ? e.message : t('home.podcastSearchError')))
         .finally(() => setSearching(false));
     }, SEARCH_DEBOUNCE_MS);
-  }, [query, learningLanguage, t]);
+  }, [query, learningLanguage, t, searchAttempt]);
 
   const sections: SectionData[] = useMemo(
     () =>
@@ -177,6 +179,7 @@ export default function PodcastScreen() {
         ) : searchError ? (
           <View style={styles.center}>
             <Text style={[styles.hint, styles.centerText]}>{searchError}</Text>
+            <PrismButton shape="pill" verb="tools" label={t('common.retry')} accessibilityLabel={t('common.retry')} onPress={() => setSearchAttempt((n) => n + 1)} />
           </View>
         ) : (
           <FlatList
@@ -191,6 +194,7 @@ export default function PodcastScreen() {
       ) : catalogError ? (
         <View style={styles.center}>
           <Text style={[styles.hint, styles.centerText]}>{catalogError}</Text>
+          <PrismButton shape="pill" verb="tools" label={t('common.retry')} accessibilityLabel={t('common.retry')} onPress={() => setCatalogAttempt((n) => n + 1)} />
         </View>
       ) : !catalog ? (
         <View style={styles.center}>

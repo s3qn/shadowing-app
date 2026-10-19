@@ -3,6 +3,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 
@@ -131,10 +132,15 @@ export default function RootLayout() {
     void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
   }, []);
 
+  // Overscroll past a screen's end shows the page behind the root, white on web.
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.documentElement.style.backgroundColor = tide.sky[0];
+  }, []);
+
   if (!ready) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: tide.sky[0] }}>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -235,6 +241,8 @@ export default function RootLayout() {
         <Stack.Screen name="settings/voice" options={{ title: t('title.voice') }} />
         <Stack.Screen name="settings/playback" options={{ title: t('title.playback') }} />
         <Stack.Screen name="settings/practice" options={{ title: t('title.practice') }} />
+        <Stack.Screen name="settings/suggest" options={{ title: t('settings.row.suggest') }} />
+        <Stack.Screen name="podcast/build" options={{ title: t('tab.podcast') }} />
         <Stack.Screen name="settings/data" options={{ title: t('title.data') }} />
         <Stack.Screen name="settings/about" options={{ title: t('title.about') }} />
         <Stack.Screen name="settings/languages" options={{ title: t('title.language') }} />
@@ -243,7 +251,7 @@ export default function RootLayout() {
         <Stack.Screen name="review" options={{ title: t('review.title') }} />
         <Stack.Screen name="leaderboard" options={{ title: t('leaderboard.title'), headerStyle: { backgroundColor: tide.sky[0] } }} />
         <Stack.Screen name="drive" options={{ headerShown: false, animation: 'fade' }} />
-        <Stack.Screen name="wardrobe" options={{ title: t('wardrobe.title'), headerStyle: { backgroundColor: tide.sky[0] } }} />
+        <Stack.Screen name="wardrobe" options={{ title: t('wardrobe.title'), headerStyle: { backgroundColor: tide.sky[0] }, contentStyle: { backgroundColor: '#0B1020' } /* the wardrobe PAGE colour, so overscroll shows navy, not black */ }} />
         <Stack.Screen name="profile/[username]" options={{ headerStyle: { backgroundColor: tide.sky[0] } }} />
         {/* Dev-only screen, excluded from the app-language inventory. */}
         <Stack.Screen name="prism-lab" options={{ title: t('title.prismLab') }} />

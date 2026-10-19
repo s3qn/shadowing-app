@@ -575,15 +575,17 @@ export default function PhrasesScreen() {
           headerTintColor: tide.text,
           headerShadowVisible: false,
           headerRight: () => (
-            <PrismButton
-              shape="round"
-              size={MIC_SIZE}
-              verb="speak"
-              onPress={() => router.push({ pathname: '/record', params: { mode: 'topic' } })}
-              accessibilityRole="button"
-              accessibilityLabel={t('phrases.micLabel')}>
-              <View style={styles.recordDot} />
-            </PrismButton>
+            <View style={{ marginEnd: 12 }}>
+              <PrismButton
+                shape="round"
+                size={MIC_SIZE}
+                verb="speak"
+                onPress={() => router.push({ pathname: '/record', params: { mode: 'topic' } })}
+                accessibilityRole="button"
+                accessibilityLabel={t('phrases.micLabel')}>
+                <View style={styles.recordDot} />
+              </PrismButton>
+            </View>
           ),
         }}
       />
@@ -625,7 +627,10 @@ export default function PhrasesScreen() {
           </View>
           <GestureDetector gesture={deck}>
             <Animated.View style={[styles.deck, { width: pageW + stride, gap: stride - pageW }, deckStyle]}>
-              <View style={{ width: pageW }}>{topicList}</View>
+              {/* The page ends 34 in for the rail; the topic tiles have no rail, so they run on to a SIDE margin like the left. */}
+              <View style={{ width: pageW }}>
+                <View style={{ flex: 1, width: pageW + PAGE_INSET - 2 * SIDE }}>{topicList}</View>
+              </View>
               <View style={{ width: pageW }}>
                 {!shown ? (
                   <View style={styles.center}>

@@ -24,6 +24,12 @@ export default function PhrasesBuildScreen() {
   };
   const { stage, follow, stop } = useFollowBuild(toReview ? '/review' : '/island/[id]', setError, land);
   const started = useRef(false);
+  // Retry bumps this to run the build again in place, so the screen never unmounts and the guide step stays.
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    started.current = false;
+    setAttempt((a) => a + 1);
+  };
 
   useEffect(() => {
     if (started.current || (!topic && !uri && !point && !starter)) return;
@@ -35,7 +41,7 @@ export default function PhrasesBuildScreen() {
       const language = toIslandLanguage(learningLanguage);
       const native = toNativeLanguage(understoodLanguage);
       (starter
-        ? api.startStarter(language, native)
+        ? api.startStarter(language, native, settings.starterLevel)
         : point
           ? api.importGrammar(point, voice, native)
           : uri
@@ -57,7 +63,7 @@ export default function PhrasesBuildScreen() {
         });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topic, uri, point, starter]);
+  }, [topic, uri, point, starter, attempt]);
 
   // Left before the hand-over (Cancel, a swipe back, Android back): the guide returns to the
   // moment that opened this screen (the + on Home, or the lit topic grid) instead of lying dormant.
@@ -81,6 +87,7 @@ export default function PhrasesBuildScreen() {
       stage={api.stageLabel(stage)}
       hint={t(uri ? 'phrases.topicHint' : 'home.phrasesBuildHint')}
       error={error}
+      onRetry={retry}
       blankTitle
       onClose={cancel}
     />

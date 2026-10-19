@@ -110,6 +110,14 @@ CREATE TABLE IF NOT EXISTS take_scores (
 );
 CREATE INDEX IF NOT EXISTS idx_take_scores_device_created ON take_scores(device, created_at);
 
+CREATE TABLE IF NOT EXISTS known_lines (
+  device     TEXT NOT NULL,
+  island_id  TEXT NOT NULL,
+  idx        INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (device, island_id, idx)
+);
+
 CREATE TABLE IF NOT EXISTS review_sessions (
   id                TEXT PRIMARY KEY,
   device            TEXT NOT NULL,
@@ -517,6 +525,7 @@ def delete_island(island_id: str) -> None:
 
     with connect() as conn:
         conn.execute("DELETE FROM islands WHERE id=?", (island_id,))
+        conn.execute("DELETE FROM known_lines WHERE island_id=?", (island_id,))
     shutil.rmtree(AUDIO_DIR / island_id, ignore_errors=True)
     shutil.rmtree(TAKES_DIR / island_id, ignore_errors=True)
 
@@ -556,6 +565,7 @@ def delete_owner_rows(device: str) -> None:
         conn.execute("DELETE FROM take_scores WHERE device=?", (device,))
         conn.execute("DELETE FROM review_session_lines WHERE device=?", (device,))
         conn.execute("DELETE FROM review_sessions WHERE device=?", (device,))
+        conn.execute("DELETE FROM known_lines WHERE device=?", (device,))
 
 
 def add_take_score(device: str, island_id: str, idx: int, language: str,
@@ -590,6 +600,68 @@ def list_take_scores(device: str, since: str = "") -> list[dict]:
             (device, since),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def has_line_take(device: str, island_id: str, idx: int) -> bool:
+    """True once this device has uploaded a whole-line take on the line."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM take_scores WHERE device=? AND island_id=? AND idx=?"
+            " AND whole_line=1 LIMIT 1",
+            (device, island_id, idx),
+        ).fetchone()
+    return row is not None
+
+
+# bl58-easy-for-me: lines a learner marked "Easy for me". A known line
+# leaves Practice now and the later lines of its island skip the prep passes.
+def mark_known(device: str, island_id: str, idx: int) -> bool:
+    """True when the mark is new. A repeat changes nothing."""
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT OR IGNORE INTO known_lines (device, island_id, idx, created_at)"
+            " VALUES (?, ?, ?, ?)",
+            (device, island_id, idx, _now()),
+        )
+        return cur.rowcount == 1
+
+
+def unmark_known(device: str, island_id: str, idx: int) -> bool:
+    """True when a mark was removed. A repeat changes nothing."""
+    with connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM known_lines WHERE device=? AND island_id=? AND idx=?",
+            (device, island_id, idx),
+        )
+        return cur.rowcount == 1
+
+
+def known_idxs(device: str, island_id: str) -> list[int]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT idx FROM known_lines WHERE device=? AND island_id=? ORDER BY idx",
+            (device, island_id),
+        ).fetchall()
+    return [r["idx"] for r in rows]
+
+
+def known_by_island(device: str) -> dict[str, set[int]]:
+    out: dict[str, set[int]] = {}
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT island_id, idx FROM known_lines WHERE device=?", (device,)
+        ).fetchall()
+    for r in rows:
+        out.setdefault(r["island_id"], set()).add(r["idx"])
+    return out
+
+
+def count_known(device: str) -> int:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM known_lines WHERE device=?", (device,)
+        ).fetchone()
+    return row["n"]
 
 
 def add_session(device: str, session_id: str, size: int, planned_sentences: int,

@@ -140,9 +140,10 @@ def test_intro_seeds_a_ready_three_line_starter_island(lang):
             assert island["lines"][1]["ja"] == "どこの出身ですか。"
 
 
-def _start(dev, language="ja", native="en"):
+def _start(dev, language="ja", native="en", level="new"):
     return asyncio.run(main.starter_start(
-        language=language, native=native, authorization=AUTH, x_shadow_device=dev))
+        language=language, native=native, level=level, authorization=AUTH,
+        x_shadow_device=dev))
 
 
 def test_starter_route_is_instant_free_and_idempotent():
@@ -154,4 +155,38 @@ def test_starter_route_is_instant_free_and_idempotent():
     assert store.count_builds_today(dev, "create") == 0
     with pytest.raises(HTTPException) as err:
         _start(dev, language="en", native="en")
+    assert err.value.status_code == 400
+
+
+@pytest.mark.parametrize("lang", ["ja", "en", "es"])
+def test_intro_some_seeds_three_longer_ready_lines(lang):
+    store.init()
+    island = store.get_island(starter.seed_intro(_dev(), lang, "he", "some"))
+    assert island["status"] == "ready" and island["source"] == "starter"
+    assert island["source_name"] == "intro-some"
+    assert island["title"] == "צעדים ראשונים"
+    assert len(island["lines"]) == 3
+    assert all(l["words"] for l in island["lines"])
+    for i in range(3):
+        assert store.line_audio_path(island["id"], i).stat().st_size > 1000
+    if lang == "ja":
+        assert island["lines"][0]["ja"] == "駅までの道を教えてもらえますか。"
+    assert island["lines"][0]["en"] and not island["lines"][0]["en"].isascii()
+
+
+def test_starter_route_level_some_is_idempotent_per_level_and_rejects_a_bad_level():
+    store.init()
+    dev = _dev()
+    some = _start(dev, level="some")
+    assert some["status"] == "ready"
+    assert _start(dev, level="some")["id"] == some["id"]
+    assert store.get_island(some["id"])["source_name"] == "intro-some"
+    # The other pick seeds its own island; each level stays idempotent.
+    new = _start(dev)
+    assert new["id"] != some["id"]
+    assert store.get_island(new["id"])["source_name"] == "intro"
+    assert _start(dev)["id"] == new["id"]
+    assert store.count_builds_today(dev, "create") == 0
+    with pytest.raises(HTTPException) as err:
+        _start(dev, level="hard")
     assert err.value.status_code == 400

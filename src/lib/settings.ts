@@ -48,6 +48,9 @@ const DEFAULT_PITCH = true;
 
 export const GUIDE_STEPS = ['home', 'add', 'listen', 'shadow', 'prep', 'solo', 'topics', 'size', 'practice', 'levelup', 'tour', 'free', 'done'] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number];
+/** BL-58 level pick on Let's start: which "First steps" island POST /shadow/starter seeds. */
+export const STARTER_LEVELS = ['new', 'some'] as const;
+export type StarterLevel = (typeof STARTER_LEVELS)[number];
 
 /** Sentences a practice session can hold, smallest first. */
 export const SESSION_SIZES = [5, 10, 20, 30] as const;
@@ -156,6 +159,8 @@ export type Settings = {
   guideStep: GuideStep;
   /** The guide's first island, so a cold start resumes on it. */
   guideIslandId: string;
+  /** The level picked on Let's start ('new' for any file from before it). */
+  starterLevel: StarterLevel;
   /** Home and Practice show every language mixed together (Home with a
    * language pill), instead of only `learningLanguage`. Off by default. */
   showAllLanguages: boolean;
@@ -195,6 +200,7 @@ const DEFAULTS: Settings = {
   onboarded: false,
   guideStep: 'done',
   guideIslandId: '',
+  starterLevel: 'new',
   showAllLanguages: DEFAULT_SHOW_ALL_LANGUAGES,
   version: SETTINGS_VERSION,
 };
@@ -341,6 +347,7 @@ async function read(): Promise<Settings> {
     onboarded: typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,
     guideStep: GUIDE_STEPS.includes(parsed.guideStep as GuideStep) ? (parsed.guideStep as GuideStep) : 'done',
     guideIslandId: typeof parsed.guideIslandId === 'string' ? parsed.guideIslandId : '',
+    starterLevel: STARTER_LEVELS.includes(parsed.starterLevel as StarterLevel) ? (parsed.starterLevel as StarterLevel) : 'new',
     showAllLanguages: parsed.showAllLanguages === true,
     version: SETTINGS_VERSION,
   });
@@ -569,6 +576,10 @@ export async function setGuideStep(guideStep: GuideStep): Promise<void> {
 
 export async function setGuideIslandId(guideIslandId: string): Promise<void> {
   await update({ guideIslandId });
+}
+
+export async function setStarterLevel(starterLevel: StarterLevel): Promise<void> {
+  await update({ starterLevel });
 }
 
 export async function setShowAllLanguages(showAllLanguages: boolean): Promise<void> {

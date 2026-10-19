@@ -17,6 +17,7 @@ import type { ArtSpec, Slot } from '@/constants/cosmetics';
 import { accessTokenSync } from '@/lib/auth';
 import { deviceIdSync } from '@/lib/device';
 import { t } from '@/lib/i18n';
+import type { StarterLevel } from '@/lib/settings';
 import { en, type Key } from '@/locales/en';
 
 /** A request that never reached the server (offline, DNS, TLS) rejects with
@@ -139,6 +140,8 @@ export type Island = IslandSummary & {
   source?: IslandSource;
   /** The grammar point id on a grammar island. */
   source_name?: string;
+  /** bl58-easy-for-me: line idxs marked Easy for me. Absent in a copy cached before this build. */
+  known?: number[];
 };
 
 /** Why an island failed, in the reader's language. Falls back to the English
@@ -188,11 +191,10 @@ async function json<T>(res: Response): Promise<T> {
       throw new Error(t('api.unreachable'));
     }
     if (res.status === 429) {
-      throw new Error(typeof detail === 'string' && detail ? detail : t('api.daily_limit_any'));
+      throw new Error(t('api.daily_limit_any'));
     }
-    if (typeof detail === 'string' && detail) throw new Error(detail);
-    const looksLikeHtml = body.trimStart().startsWith('<');
-    throw new Error(looksLikeHtml ? t('api.requestFailed', { status: res.status }) : `${res.status} ${body.slice(0, 160)}`);
+    // A plain-string detail is English developer text: never shown, only the status.
+    throw new Error(t('api.requestFailed', { status: res.status }));
   }
   return (await res.json()) as T;
 }
@@ -490,6 +492,20 @@ export async function postPracticeEvent(islandId: string, seconds: number): Prom
   form.append('seconds', String(seconds));
   const res = await expoFetch(`${BASE}/schedule/practice`, { method: 'POST', headers: headers(), body: form });
   return json<{ award?: { xp: number } }>(res);
+}
+
+// --- bl58-easy-for-me ---
+/** The island's known idxs after a mark, the device's total, and the XP paid (null when the line was never taken whole, or the mark was not new). */
+export type KnownReply = { known: number[]; total: number; award?: { xp: number } | null };
+
+export async function markKnown(islandId: string, idx: number): Promise<KnownReply> {
+  const res = await expoFetch(`${BASE}/islands/${islandId}/lines/${idx}/known`, { method: 'POST', headers: headers() });
+  return json<KnownReply>(res);
+}
+
+export async function unmarkKnown(islandId: string, idx: number): Promise<KnownReply> {
+  const res = await expoFetch(`${BASE}/islands/${islandId}/lines/${idx}/known`, { method: 'DELETE', headers: headers() });
+  return json<KnownReply>(res);
 }
 
 export type DueIsland = { island_id: string; level: number; due_on: string; last_practiced_on: string };
@@ -839,10 +855,15 @@ export async function importPhrases(
 }
 
 /** The first-run guide's pre-baked 3-line island. A repeat call returns the same one. */
-export async function startStarter(language: Language, native: NativeLanguage): Promise<{ id: string; status?: string }> {
+export async function startStarter(
+  language: Language,
+  native: NativeLanguage,
+  level: StarterLevel = 'new',
+): Promise<{ id: string; status?: string }> {
   const form = new FormData();
   form.append('language', language);
   form.append('native', native);
+  form.append('level', level);
   return json<{ id: string; status?: string }>(
     await expoFetch(`${BASE}/starter`, { method: 'POST', headers: headers(), body: form }),
   );
@@ -1023,6 +1044,8 @@ export type Progress = {
   owned: string[];
   equipped: Record<Slot, string | null>;
   catalog_version: number;
+  /** bl58-easy-for-me: lines marked Easy for me across every island. */
+  known_lines?: number;
 };
 
 export type CosmeticItem = {

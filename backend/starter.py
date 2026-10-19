@@ -15,6 +15,9 @@ import voices
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "starter" / "phrases"
 INTRO_DIR = Path(__file__).resolve().parent / "starter" / "intro"
+INTRO_SOME_DIR = Path(__file__).resolve().parent / "starter" / "intro-some"
+# The level pick on Let's start: "new" seeds intro, "some" seeds intro-some.
+INTRO_LEVELS = ("new", "some")
 
 
 def has_template(language: str, topic: str) -> bool:
@@ -53,15 +56,26 @@ def seed_topic(device: str, language: str, native: str, topic: str, speaker: int
                  "phrases", topic, phrase_catalog.title(topic, native))
 
 
-def has_intro(language: str) -> bool:
-    """True when the 3-line first-run starter island is baked for `language`."""
-    return language in ("ja", "en", "es") and (INTRO_DIR / language / "island.json").is_file()
+def intro_name(level: str) -> str:
+    """The starter island's source_name for a level pick."""
+    return "intro" if level == "new" else "intro-some"
 
 
-def seed_intro(device: str, language: str, native: str) -> str:
-    """Create the first-run starter island from its template."""
-    src = INTRO_DIR / language
+def _intro_dir(level: str) -> Path:
+    return INTRO_DIR if level == "new" else INTRO_SOME_DIR
+
+
+def has_intro(language: str, level: str = "new") -> bool:
+    """True when the 3-line first-run starter island is baked for `language`
+    at `level`."""
+    return (language in ("ja", "en", "es") and level in INTRO_LEVELS
+            and (_intro_dir(level) / language / "island.json").is_file())
+
+
+def seed_intro(device: str, language: str, native: str, level: str = "new") -> str:
+    """Create the first-run starter island from the template for `level`."""
+    src = _intro_dir(level) / language
     template = json.loads((src / "island.json").read_text(encoding="utf-8"))
     title = template["title"].get(native) or template["title"]["en"]
     return _seed(src, template, device, language, native, voices.default_speaker(language),
-                 "starter", "intro", title)
+                 "starter", intro_name(level), title)
