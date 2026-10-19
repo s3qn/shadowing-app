@@ -47,6 +47,7 @@ load_dotenv()
 
 import corpus  # voice-topic
 import dev_review
+import energy
 import grammar
 import cues
 import explain
@@ -665,7 +666,7 @@ async def create_island(
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, {"code": "recording_too_large"})
 
-    _take_build_slot(device, "create")
+    _take_build_slot(device, "create", "create")
     island_id = store.create_island(
         complexity, speaker, register, language, native=native, device=device,
         **({"source": "phrases", "source_name": "voice-topic"} if topic else {}),
@@ -900,7 +901,7 @@ async def create_import_island(
 
     island_title = title.strip() or Path(audio.filename or "import").stem
     try:
-        _take_build_slot(device, "create")
+        _take_build_slot(device, "create", "import")
     except HTTPException:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         raise
@@ -984,7 +985,7 @@ async def import_podcast_episode(
         raise HTTPException(400, "that url could not be used")
 
     island_title = title.strip() or "Podcast episode"
-    _take_build_slot(device, "create")
+    _take_build_slot(device, "create", "import")
     tmp_dir = Path(tempfile.mkdtemp(prefix="podcast-"))
     island_id = store.create_island(
         "simple", speaker, language=language, native=native, source="podcast", source_name=title,
@@ -1602,7 +1603,7 @@ async def regenerate(
     if not wav.exists():
         raise HTTPException(409, "the original recording is gone")
 
-    _take_build_slot(device, "rework")
+    _take_build_slot(device, "rework", "regenerate")
     store.clear_lines(island_id)
     with store.connect() as conn:
         conn.execute(
@@ -1657,7 +1658,7 @@ async def revoice(
     if voices.language_for(speaker) != island.get("language", "ja"):
         raise HTTPException(400, "that voice does not speak the island's language")
 
-    _take_build_slot(device, "rework")
+    _take_build_slot(device, "rework", "revoice")
     store.set_speaker(island_id, speaker)
     store.set_stage(island_id, "speaking")
     # Lines are replaced one at a time as they render (INSERT OR REPLACE), so
@@ -1723,12 +1724,15 @@ async def explain_word(word: str, sentence_ja: str, sentence_en: str = "",
     cached = await asyncio.to_thread(store.get_word_context, word, cache_key)
     if cached is not None:
         return {"context": cached}
-    _take_use_slot(device, "explain_word")
+    _take_use_slot(device, "explain_word", "word")
     context = await asyncio.to_thread(
         explain.word_context, word, sentence_ja, sentence_en, language=language, native=native
     )
     if context:
         await asyncio.to_thread(store.set_word_context, word, cache_key, context)
+    else:
+        # The CLI failed and nothing was cached, so a retap would pay again.
+        await asyncio.to_thread(_refund_use_slot, device, "explain_word", "word")
     return {"context": context}
 
 
@@ -1767,12 +1771,16 @@ async def explain_chat(body: ExplainChatBody,
                 # A row sqlite cannot parse back is no better than no row:
                 # fall through to a fresh answer, which overwrites it below.
                 log.warning("explain cache row is not valid JSON, treating as a miss")
-    _take_use_slot(_require_device(x_shadow_device), "explain")
+    device = _require_device(x_shadow_device)
+    _take_use_slot(device, "explain", "explain")
     raw = await asyncio.to_thread(
         explain.chat_answer, body.sentence_ja, body.sentence_en, body.marked,
         body.question, body.history, language=body.language, native=body.native,
     )
     answer = explain.parse_explain_answer(raw, body.sentence_ja)
+    if not answer:
+        # The CLI failed and nothing was cached, so a retap would pay again.
+        await asyncio.to_thread(_refund_use_slot, device, "explain", "explain")
     if answer and not body.history:
         await asyncio.to_thread(
             store.set_explain_answer, body.sentence_ja, body.marked, question_key,
@@ -1957,10 +1965,13 @@ DAILY_CAPS = {
 }
 
 
-def _take_use_slot(device: str, kind: str) -> None:
+def _take_use_slot(device: str, kind: str, charge: str = "") -> None:
     """Per-owner daily cap for the cheap-but-not-free routes, counted in the
     same builds table. Same rules as `_take_build_slot`: owner device exempt,
-    called after validation, and only on a cache miss where there is a cache."""
+    called after validation, and only on a cache miss where there is a cache.
+    `charge` names the energy price (a key of `energy.PRICES`) the call
+    spends, between the cap check and the slot write: a refused charge never
+    burns a slot and a cap 429 never burns energy."""
     if _is_owner(device):
         return
     limit = DAILY_CAPS[kind]
@@ -1968,14 +1979,25 @@ def _take_use_slot(device: str, kind: str) -> None:
         raise HTTPException(
             429, {"code": "daily_limit", "limit": limit, "kind": kind}
         )
+    if charge:
+        energy.charge(device, charge, False)
     store.log_build(device, kind)
 
 
-def _take_build_slot(device: str, kind: str) -> None:
+def _refund_use_slot(device: str, kind: str, charge: str) -> None:
+    """Undoes `_take_use_slot` for a call whose AI step failed and cached
+    nothing: the energy and the cap slot both come back, so a failed call
+    costs nothing. Only when a charge was refunded, so with SHADOW_ENERGY off
+    the routes behave as before."""
+    if energy.refund(device, charge, _is_owner(device)):
+        store.unlog_build(device, kind)
+
+
+def _take_build_slot(device: str, kind: str, charge: str = "") -> None:
     """Called immediately before the first write of a build, so a 400 on bad
     input never consumes a slot. The owner device is exempt. `kind` is
     "create" (record, file import, podcast import) or "rework" (regenerate,
-    re-voice); each has its own daily cap."""
+    re-voice); each has its own daily cap. `charge` as in `_take_use_slot`."""
     if _is_owner(device):
         return
     limit = DAILY_CREATES if kind == "create" else DAILY_REWORKS
@@ -1983,6 +2005,8 @@ def _take_build_slot(device: str, kind: str) -> None:
         raise HTTPException(
             429, {"code": "daily_limit", "limit": limit, "kind": kind}
         )
+    if charge:
+        energy.charge(device, charge, False)
     store.log_build(device, kind)
 
 
@@ -2255,7 +2279,7 @@ async def import_phrases(
         except Exception:
             log.exception("phrase cache copy failed for %s/%s", language, topic)
 
-    _take_build_slot(device, "create")
+    _take_build_slot(device, "create", "phrases")
     island_id = store.create_island(
         "simple", speaker, language=language, native=native, source="phrases",
         source_name=topic, device=device,
@@ -2325,7 +2349,7 @@ async def import_grammar(
                 and existing["source_name"] == row["id"]):
             return {"id": existing["id"], "status": existing["status"]}
 
-    _take_build_slot(device, "create")
+    _take_build_slot(device, "create", "create")
     island_id = store.create_island(
         "simple", speaker, register, "ja", native=native, source="grammar",
         source_name=row["id"], device=device,
@@ -2510,7 +2534,7 @@ async def import_youtube_captions(
         raise HTTPException(400, {"code": "no_captions"})
 
     island_title = title.strip()[:200] or "YouTube video"
-    _take_build_slot(device, "create")
+    _take_build_slot(device, "create", "import")
     island_id = store.create_island(
         "simple", speaker, language=language, native=native, source="youtube",
         source_name=video_id, device=device,
@@ -2745,6 +2769,8 @@ async def get_progress(
     device = _require_device(x_shadow_device)
     snap = await asyncio.to_thread(progression.snapshot, device)
     snap["known_lines"] = await asyncio.to_thread(store.count_known, device)
+    if energy.ON:
+        snap["energy"] = await asyncio.to_thread(energy.status, device, _is_owner(device))
     return snap
 
 
@@ -3213,3 +3239,60 @@ async def unmark_known(
     require_token(authorization)
     device = _require_device(x_shadow_device)
     return await asyncio.to_thread(_unmark_known, device, island_id, idx)
+
+
+# --- bl52-energy ---
+# The meter routes. Everything a learner sees comes through get_progress;
+# these two exist for the owner's grant sheet and for a direct read.
+
+
+def _energy_target(device: str, username: str) -> str:
+    """Owner only: the device behind a handle. 403 for anyone else, flag or
+    no flag, so the grant control has no server surface for other users;
+    404 when no profile carries the handle."""
+    if not _is_owner(device):
+        raise HTTPException(403, {"code": "not_owner"})
+    row = user_profile.lookup(username)
+    if row is None:
+        raise HTTPException(404, {"code": "profile_not_found"})
+    return row["owner"]
+
+
+@app.get("/shadow/energy")
+async def energy_get(
+    username: str = Query(""),
+    authorization: str | None = Header(None),
+    x_shadow_device: str = Header(""),
+) -> dict:
+    """Own status, or `?username=` for another user's (owner only)."""
+    require_token(authorization)
+    device = _require_device(x_shadow_device)
+    if username:
+        target = await asyncio.to_thread(_energy_target, device, username)
+        if not energy.ON:
+            return {"on": False}
+        return await asyncio.to_thread(energy.status, target, _is_owner(target))
+    if not energy.ON:
+        return {"on": False}
+    return await asyncio.to_thread(energy.status, device, _is_owner(device))
+
+
+@app.post("/shadow/energy/grant")
+async def energy_grant(
+    username: str = Form(...),
+    amount: int = Form(...),
+    note: str = Form(""),
+    authorization: str | None = Header(None),
+    x_shadow_device: str = Header(""),
+) -> dict:
+    """Owner only: adds `amount` to the user's grant balance and returns
+    their status. Logged with the granter, the handle and the note."""
+    require_token(authorization)
+    device = _require_device(x_shadow_device)
+    target = await asyncio.to_thread(_energy_target, device, username)
+    if not energy.ON:
+        return {"on": False}
+    note = note.strip()[:200]
+    return await asyncio.to_thread(
+        energy.grant, device, target, username, amount, note, _is_owner(target)
+    )
