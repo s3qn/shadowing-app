@@ -90,4 +90,6 @@ export const he = {
 
   'api.account_delete_unavailable': 'מחיקת חשבון עדיין לא הוגדרה בשרת.',
   'api.account_delete_failed': 'לא ניתן היה למחוק את החשבון. נסו שוב מאוחר יותר.',
+  'error.title': 'משהו השתבש',
+  'error.retry': 'נסו שוב',
 } satisfies Record<keyof typeof enCommon, string>;

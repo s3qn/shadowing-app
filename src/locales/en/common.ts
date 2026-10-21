@@ -81,4 +81,6 @@ export const en = {
 
   'api.account_delete_unavailable': 'Account deletion is not set up on the server yet.',
   'api.account_delete_failed': 'The account could not be deleted. Try again later.',
+  'error.title': 'Something went wrong',
+  'error.retry': 'Try again',
 };

@@ -3,10 +3,11 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { PrismButton } from '@/components/prism/prism-button';
 import { CardMorphOverlay } from '@/components/card-morph-overlay';
 import { SessionCelebration, XpToast } from '@/components/session-celebration';
 import { ConfirmSheetHost } from '@/components/confirm-sheet-host';
@@ -52,6 +53,33 @@ function LevelUpHost() {
   if (!pending || PRACTICE_ROUTES.has(route)) return <XpToast />;
   return <SessionCelebration c={null} levelUp={pending} />;
 }
+
+/** expo-router renders this for any uncaught render error under the root layout, so a release build shows a message instead of closing. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> | void }) {
+  const { t } = useT();
+  return (
+    <View style={errorStyles.root}>
+      <Text style={errorStyles.title}>{t('error.title')}</Text>
+      <Text style={errorStyles.detail}>{error?.message ?? ''}</Text>
+      <PrismButton
+        shape="pill"
+        verb="listen"
+        on
+        label={t('error.retry')}
+        onPress={() => void retry()}
+        accessibilityRole="button"
+        containerStyle={errorStyles.button}
+      />
+    </View>
+  );
+}
+
+const errorStyles = StyleSheet.create({
+  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: tide.water },
+  title: { color: tide.text, fontSize: 22, fontWeight: '600', textAlign: 'center' },
+  detail: { color: tide.textDim, fontSize: 12, textAlign: 'center', marginTop: 8, marginBottom: 24 },
+  button: { alignSelf: 'center' },
+});
 
 export default function RootLayout() {
   const { t } = useT();
