@@ -27,6 +27,7 @@ import { PassHelpSheet } from '@/components/tide/pass-help-sheet';
 import { LadderHelpButton, LadderStageView } from '@/components/tide/ladder-stage';
 import { fonts } from '@/constants/fonts';
 import { Spacing, tide } from '@/constants/theme';
+import { useCatchPerf } from '@/hooks/use-catch-perf'; // PERF-TEMP
 import { snapRate, takeWatchSec, type useLadder } from '@/hooks/use-ladder';
 import { useCatch, type CatchDeps } from '@/hooks/use-catch';
 import { useDockPopovers } from '@/hooks/use-dock-popovers';
@@ -260,7 +261,8 @@ export default function VideoScreen() {
   // once jump and releaseLine exist.
   const catchDeps = useRef<CatchDeps>({ jump: () => {}, releaseLine: () => {}, setPlaying: () => {}, onStart: () => {}, now: () => null });
   const catchGame = useCatch(island?.id, lines, video?.start_s ?? 0, catchDeps);
-  const { phase: catchPhase, start: catchStart, stop: catchStop } = catchGame;
+  const { phase: catchPhase, start: catchStart, stop: catchStop, tap: catchTap } = catchGame;
+  useCatchPerf(catchPhase !== 'off'); // PERF-TEMP
   const onLineEnd = (i: number) => {
     if (catchGame.onLineEnd(i)) return;
     if (ladder.active) {
@@ -444,19 +446,27 @@ export default function VideoScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [seekToLine, times],
   );
-  // After each render: the game's taps and line ends always reach the current jump.
+  // The ladder object is new every render, so the game reads it through a ref
+  // and the effect below only reruns when jump or the clock change.
+  const catchLadder = useRef(ladder);
+  catchLadder.current = ladder;
+  // The game's taps and line ends always reach the current jump.
   useEffect(() => {
     catchDeps.current = {
       jump,
       releaseLine,
       setPlaying,
       onStart: () => {
-        ladder.stop();
+        catchLadder.current.stop();
         setFull(false);
       },
       now: timeNow,
     };
-  }, [jump, releaseLine, ladder, timeNow]);
+  }, [jump, releaseLine, timeNow]);
+  // The hook's tap is new every render, so the button gets one stable handler.
+  const catchTapRef = useRef(catchTap);
+  catchTapRef.current = catchTap;
+  const onCatchTap = useCallback(() => catchTapRef.current(timeNow()), [timeNow]);
 
   // A new line means the open Explain thread is about the old sentence.
   useEffect(() => {
@@ -738,9 +748,11 @@ export default function VideoScreen() {
             onError={() => setCannotPlay(true)}
           />,
         )}
-        <View style={styles.center}>
-          <Text style={styles.hint}>{t('video.noTranscript')}</Text>
-        </View>
+        {cannotPlay ? null : (
+          <View style={styles.center}>
+            <Text style={styles.hint}>{t('video.noTranscript')}</Text>
+          </View>
+        )}
       </SafeAreaView>
     );
   }
@@ -824,6 +836,7 @@ export default function VideoScreen() {
                 lines={sceneLines}
                 blind={blind || catchGame.hideText}
                 rowsHidden={catchGame.hideText}
+                waterOff={catchPhase !== 'off'}
                 busy={playing || ladder.prelude !== null}
                 countdown={ladder.beat}
                 sentence={
@@ -841,6 +854,7 @@ export default function VideoScreen() {
                       onInteract={pauseVideo}
                       readingMode={readingMode}
                       blind={blind || catchGame.hideText}
+                      hidden={catchGame.hideText}
                       englishShown={englishShown && !catchGame.hideText}
                       variant="video"
                       repeat={repeat}
@@ -916,7 +930,7 @@ export default function VideoScreen() {
                             ja={ja}
                             disabled={!playing || catchGame.disarmed || catchPhase !== 'armed'}
                             flash={catchGame.flash}
-                            onTap={() => catchGame.tap(timeNow())}
+                            onTap={onCatchTap}
                           />
                         ) : review || video.captions_only ? null : (
                           <PrismButton shape="pill" verb="speak" label={t('video.shadowLine')} onPress={shadow} />
