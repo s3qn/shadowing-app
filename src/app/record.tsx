@@ -16,8 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CatConstellation } from '@/components/cat-constellation';
 import { LevelBars } from '@/components/level-bars';
-import { EnergyChip } from '@/components/energy-bolt';
-import { gateEnergy, priceOf, refreshEnergy, useEnergy } from '@/lib/energy';
+import { CostTag, useCostLocked } from '@/components/energy-bolt';
+import { gateEnergy, openIfNoEnergy, refreshEnergy } from '@/lib/energy';
 import { PrismButton } from '@/components/prism';
 import { PrimaryAction, SecondaryAction } from '@/components/prism/actions';
 import { ProgressBar } from '@/components/progress-bar';
@@ -31,6 +31,7 @@ import { useClosePillOptions } from '@/components/header-close-pill';
 import { fonts } from '@/constants/fonts';
 import { Radius, Spacing, prism, tide, verb as verbTokens } from '@/constants/theme'; // icon-buttons: discard
 import { useFollowBuild } from '@/hooks/use-follow-build';
+import { openFromModal } from '@/lib/leave-modal';
 import { useRecorderMeter } from '@/hooks/use-recorder-meter';
 import * as api from '@/lib/api';
 import { useBetaFeatures } from '@/lib/beta';
@@ -161,7 +162,7 @@ function TakePlay({ playing, disabled, onPress }: { playing: boolean; disabled: 
 
 export default function RecordScreen() {
   const { t, lang: appLang } = useT();
-  const energy = useEnergy();
+  const buildLocked = useCostLocked('create');
   const dir = useDir();
   const router = useRouter();
   const modeParam = useLocalSearchParams<{ mode?: string }>().mode;
@@ -183,17 +184,21 @@ export default function RecordScreen() {
   // goes back to idle with the record button live.
   const { stage, setStage, follow, stop: stopFollow } = useFollowBuild(
     say ? null : '/island/[id]',
-    (message) => {
+    (message, code, id) => {
       setError(message);
+      // A take nobody could understand has one way on: record again. The dead island is dropped on that tap.
+      setUnclearId(!say && code === 'not_understood' ? id : null);
       setPhase(say ? 'idle' : 'review');
-      // A failed say is refunded on the server: re-read the meter for the chip and the button.
-      if (say) void refreshEnergy();
+      if (!say) void refreshEnergy();
     },
     (id) => {
       if (say) void landSay(id);
     },
+    true,
   );
   const [error, setError] = useState('');
+  // Island id of a build that failed as not_understood; the review actions swap to "Record again".
+  const [unclearId, setUnclearId] = useState<string | null>(null);
   const [result, setResult] = useState<SayResult | null>(() => {
     const sim = devSayResult();
     return sim && say ? { id: sim.id, said: sim.said, native: sim.native, line: sim.line, count: sim.count } : null;
@@ -372,6 +377,14 @@ export default function RecordScreen() {
     setPhase('recording');
   }
 
+  // Not understood: drop the dead island and the take, then record again.
+  function recordAfterUnclear() {
+    if (unclearId) void api.deleteIsland(unclearId).catch(() => {});
+    setUnclearId(null);
+    setUri(null);
+    void start();
+  }
+
   async function stop() {
     if (stoppingRef.current) return;
     stoppingRef.current = true;
@@ -446,7 +459,7 @@ export default function RecordScreen() {
   function shadowIt() {
     if (!result) return;
     stopPlayback(player);
-    router.replace({ pathname: '/island/[id]', params: { id: result.id } });
+    openFromModal(router, { pathname: '/island/[id]', params: { id: result.id } });
   }
 
   async function build() {
@@ -473,7 +486,8 @@ export default function RecordScreen() {
       );
       follow(id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('record.uploadFailed'));
+      // Refused for energy: the take stays in review and the sheet opens, so a refill or a pack can still build it.
+      if (!openIfNoEnergy(e, 'create')) setError(e instanceof Error ? e.message : t('record.uploadFailed'));
       setPhase('review');
     }
   }
@@ -643,13 +657,16 @@ export default function RecordScreen() {
           </ScrollView>
 
           <View style={styles.actions}>
-            {phase === 'review' ? (
+            {phase === 'review' && unclearId ? (
+              <PrimaryAction label={t('record.recordAgain')} onPress={recordAfterUnclear} />
+            ) : phase === 'review' ? (
               <>
                 {/* At 0 ⚡ the tap opens the empty-energy sheet (NoEnergyHost) instead of a disabled button. */}
                 <PrimaryAction
                   label={t(topic ? 'record.topic.build' : 'record.buildIsland')}
                   onPress={() => (topic ? void build() : gateEnergy('create', build))}
-                  trailing={topic ? undefined : <EnergyChip energy={energy} cost={priceOf(energy, 'create')} />}
+                  trailing={topic ? undefined : <CostTag kind="create" place="end" />}
+                  locked={!topic && buildLocked}
                 />
                 <View style={styles.secondaryRow}>
                   {/* prism-record: edited region, one balanced group centred under the primary button */}

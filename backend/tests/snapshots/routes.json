@@ -93,6 +93,18 @@
   [
    "GET"
   ],
+  "/shadow/dev/asr"
+ ],
+ [
+  [
+   "GET"
+  ],
+  "/shadow/dev/asr/{asr_id}/audio"
+ ],
+ [
+  [
+   "GET"
+  ],
   "/shadow/dev/review"
  ],
  [
@@ -422,6 +434,12 @@
    "POST"
   ],
   "/shadow/cosmetics/equip"
+ ],
+ [
+  [
+   "POST"
+  ],
+  "/shadow/dev/asr/{asr_id}/label"
  ],
  [
   [

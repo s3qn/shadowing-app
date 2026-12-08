@@ -31,6 +31,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import corpus  # voice-topic
+import dev_asr
 import dev_review
 import dev_transcripts
 import dev_upload
@@ -101,6 +102,8 @@ app.include_router(feedback.router)
 app.include_router(catch.router)
 if dev_review.enabled():
     app.include_router(dev_review.router)
+if dev_asr.enabled():
+    app.include_router(dev_asr.router)
 if dev_upload.enabled():
     app.include_router(dev_upload.router)
 # anchor: dev_transcripts router
@@ -133,6 +136,11 @@ def _startup() -> None:
     review_deck.init()
     catch.init()
     dependencies._claim_owner()
+    if os.getenv("SHADOW_ADMIN_DEVICE_OPTIONAL") == "1":
+        if os.getenv("SHADOW_ENV", "dev") != "prod":
+            log.warning("SHADOW_ADMIN_DEVICE_OPTIONAL is on: admins need no phone key (dev only)")
+        else:
+            log.warning("SHADOW_ADMIN_DEVICE_OPTIONAL ignored: SHADOW_ENV is prod, phone keys stay required")
     log.info("store ready at %s", store.DB_PATH)
     # Background work dies with the process. Anything still marked as working
     # was interrupted, and must not sit in that state forever.

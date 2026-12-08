@@ -4,6 +4,7 @@ Split out of store.py. It reaches the shared connection through `import store`.
 """
 
 import sqlite3
+from datetime import date
 
 import store
 
@@ -62,28 +63,63 @@ def energy_spent_today_by_kind(device: str) -> dict[str, int]:
     return {r["kind"]: int(r["n"]) for r in rows if int(r["n"]) > 0}
 
 
-def energy_balances(device: str, daily_max: int) -> tuple[int, int]:
-    """(daily_left, granted_left). Daily units are spent first, then the
-    grant balance; `from_grant` on each ledger row records the split, so the
-    grant balance is exact over all time while the daily part resets with
-    the UTC day."""
-    return _balances(store.connect(), device, daily_max)
+REFILL_UNITS = 25
 
 
-def _balances(conn: sqlite3.Connection, device: str, daily_max: int) -> tuple[int, int]:
-    units, from_grant = _spent_today(conn, device)
+def _free_now(conn: sqlite3.Connection, device: str, cap: int, refill: int) -> int:
+    """The free (daily) balance as of today. A device with no energy_free row
+    starts full at `cap`; otherwise the stored balance gains `refill` for each
+    UTC midnight since its `day`, capped at `cap`."""
+    row = conn.execute(
+        "SELECT balance, day FROM energy_free WHERE device=?", (device,)
+    ).fetchone()
+    if row is None:
+        return cap
+    days = (date.fromisoformat(store._now()[:10]) - date.fromisoformat(row["day"])).days
+    return min(cap, int(row["balance"]) + refill * max(0, days))
+
+
+def _set_free(conn: sqlite3.Connection, device: str, balance: int) -> None:
+    conn.execute(
+        "INSERT INTO energy_free (device, balance, day) VALUES (?, ?, ?)"
+        " ON CONFLICT(device) DO UPDATE SET balance=excluded.balance, day=excluded.day",
+        (device, balance, store._now()[:10]),
+    )
+
+
+def energy_welcome(device: str, amount: int, note: str = "welcome") -> bool:
+    """Writes the one-time welcome grant for `device`, once ever: the insert
+    and the check are one statement, so a retry or a second worker cannot
+    pay it twice. True when this call wrote it."""
+    with store.connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO energy_grants (target_device, target_username, amount, note,"
+            " granted_by, created_at) SELECT ?, '', ?, ?, 'welcome', ?"
+            " WHERE NOT EXISTS (SELECT 1 FROM energy_grants WHERE target_device=? AND note=?)",
+            (device, amount, note, store._now(), device, note),
+        )
+        return cur.rowcount > 0
+
+
+def energy_balances(device: str, daily_max: int, refill: int = REFILL_UNITS) -> tuple[int, int]:
+    """(daily_left, granted_left). The free balance accrues `refill` a UTC
+    day up to `daily_max` and is spent first; `from_grant` on each ledger
+    row records the split, so the grant balance is exact over all time."""
+    return _balances(store.connect(), device, daily_max, refill)
+
+
+def _balances(conn: sqlite3.Connection, device: str, daily_max: int,
+              refill: int = REFILL_UNITS) -> tuple[int, int]:
     granted, spent_from_grant = _grant_totals(conn, device)
-    # min(): a refund landing just after midnight for a charge made just
-    # before it can leave today's daily spend below zero.
-    daily_left = min(daily_max, max(0, daily_max - (units - from_grant)))
-    return daily_left, max(0, granted - spent_from_grant)
+    return _free_now(conn, device, daily_max, refill), max(0, granted - spent_from_grant)
 
 
 def energy_spend(device: str, kind: str, units: int, daily_max: int,
-                 global_max: int, warn_line: float) -> tuple[str, int, bool]:
+                 global_max: int, warn_line: float,
+                 refill: int = REFILL_UNITS) -> tuple[str, int, bool, int | None]:
     """Spends `units` in one BEGIN IMMEDIATE transaction, so two workers or
     threads can never both spend the same last units. Returns (code,
-    global_after, warn): code is "ok" when the row was written, else
+    global_after, warn, charge_id): code is "ok" when the row was written, else
     "no_energy" or "global_limit" and nothing was written. `warn` is True
     for the first spend of the UTC day that reaches `warn_line`; the day is
     stored in energy_warned, so a refund that dips under the line does not
@@ -91,22 +127,23 @@ def energy_spend(device: str, kind: str, units: int, daily_max: int,
     conn = store.connect()
     conn.execute("BEGIN IMMEDIATE")
     try:
-        daily_left, granted_left = _balances(conn, device, daily_max)
+        daily_left, granted_left = _balances(conn, device, daily_max, refill)
         take_daily = min(units, daily_left)
         take_grant = units - take_daily
         before = _global_today(conn)
         after = before + units
         if take_grant > granted_left:
             conn.rollback()
-            return "no_energy", before, False
+            return "no_energy", before, False, None
         if after > global_max:
             conn.rollback()
-            return "global_limit", before, False
-        conn.execute(
+            return "global_limit", before, False, None
+        charge = conn.execute(
             "INSERT INTO energy_ledger (device, kind, units, from_grant, created_at)"
             " VALUES (?, ?, ?, ?, ?)",
             (device, kind, units, take_grant, store._now()),
         )
+        _set_free(conn, device, daily_left - take_daily)
         warn = False
         if after >= warn_line:
             cur = conn.execute(
@@ -114,36 +151,35 @@ def energy_spend(device: str, kind: str, units: int, daily_max: int,
             )
             warn = cur.rowcount > 0
         conn.commit()
-        return "ok", after, warn
+        return "ok", after, warn, charge.lastrowid
     except Exception:
         conn.rollback()
         raise
 
 
-def energy_refund(device: str, kind: str) -> bool:
-    """Negates the device's latest charge of `kind` that no refund has
-    netted out yet, with the same daily/grant split. False when there is
-    none."""
+def energy_refund(device: str, charge_id: int, daily_max: int,
+                  refill: int = REFILL_UNITS) -> bool:
+    """Reverse a specific charge once, keeping the original free and grant split."""
     conn = store.connect()
     conn.execute("BEGIN IMMEDIATE")
     try:
         row = conn.execute(
-            "SELECT units, from_grant FROM energy_ledger WHERE device=? AND kind=?"
-            " AND units>0 ORDER BY id DESC LIMIT 1",
-            (device, kind),
+            "SELECT kind, units, from_grant FROM energy_ledger WHERE id=? AND device=? AND units>0",
+            (charge_id, device),
         ).fetchone()
-        net = conn.execute(
-            "SELECT COALESCE(SUM(units),0) AS n FROM energy_ledger WHERE device=? AND kind=?",
-            (device, kind),
-        ).fetchone()["n"]
-        if row is None or net <= 0:
+        if row is None:
             conn.rollback()
             return False
-        conn.execute(
-            "INSERT INTO energy_ledger (device, kind, units, from_grant, created_at)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (device, kind, -row["units"], -row["from_grant"], store._now()),
+        refund = conn.execute(
+            "INSERT INTO energy_ledger (device, kind, units, from_grant, created_at, refund_for)"
+            " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(refund_for) DO NOTHING",
+            (device, row["kind"], -row["units"], -row["from_grant"], store._now(), charge_id),
         )
+        if not refund.rowcount:
+            conn.rollback()
+            return False
+        _set_free(conn, device, min(
+            daily_max, _free_now(conn, device, daily_max, refill) + row["units"] - row["from_grant"]))
         conn.commit()
         return True
     except Exception:
@@ -193,6 +229,7 @@ def delete_owner_rows(device: str) -> None:
             "UPDATE energy_ledger SET device=? WHERE device=?", (ENERGY_DELETED_DEVICE, device)
         )
         conn.execute("DELETE FROM energy_grants WHERE target_device=?", (device,))
+        conn.execute("DELETE FROM energy_free WHERE device=?", (device,))
         conn.execute("DELETE FROM builds WHERE device=?", (device,))
         conn.execute("DELETE FROM take_scores WHERE device=?", (device,))
         conn.execute("DELETE FROM review_session_lines WHERE device=?", (device,))

@@ -289,7 +289,7 @@ async def ai_picks(
         generate.pick_shadow_lines, island["lines"], island.get("native") or "en"
     )
     if len(picks) < generate.PICK_MIN_PICKS:
-        await asyncio.to_thread(dependencies._refund_use_slot, device, "pick_sentences", "")
+        await asyncio.to_thread(dependencies._refund_use_slot, device, "pick_sentences")
         raise HTTPException(502, {"code": "pick_failed"})
     by_idx = {l["idx"]: l for l in island["lines"]}
     video = await asyncio.to_thread(store_video.get_video, island_id)
@@ -303,6 +303,6 @@ async def ai_picks(
             if str(exc) == "full":
                 break  # keep what is saved so far
     if not cards:
-        await asyncio.to_thread(dependencies._refund_use_slot, device, "pick_sentences", "")
+        await asyncio.to_thread(dependencies._refund_use_slot, device, "pick_sentences")
         raise HTTPException(502, {"code": "pick_failed"})
     return {"cards": cards, "picked": len(cards)}

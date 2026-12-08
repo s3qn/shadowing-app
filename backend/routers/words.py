@@ -24,31 +24,34 @@ async def word_gloss(word: str, authorization: str | None = Header(None)) -> dic
 
 @router.get("/shadow/explain-word")
 async def explain_word(word: str, sentence_ja: str, sentence_en: str = "",
-                       language: str = "ja", native: str = "en",
+                       language: str = "ja", native: str = "en", answer: str = "",
                        authorization: str | None = Header(None),
                        x_shadow_device: str = Header("")) -> dict:
     """How one word functions in one particular sentence. Cached in sqlite,
-    keyed on (word, understood language + sentence_ja), since the same word
-    in the same sentence answered in the same language always gets the same
-    answer. A cache hit is free; a miss is a Claude call and takes an
-    `explain_word` slot from the daily cap."""
+    keyed on (word, answer language + sentence_ja), since the same word in
+    the same sentence answered in the same language always gets the same
+    answer. `answer` is the app's interface language; an older client that
+    omits it is answered in `native`. A cache hit is free; a miss is a
+    Claude call and takes an `explain_word` slot from the daily cap."""
     dependencies.require_token(authorization)
     device = dependencies._require_device(x_shadow_device)
+    answer = explain.answer_language(answer, native)
     # An English answer keeps the plain key it always had, so cached answers
-    # from before other native languages existed still hit.
-    cache_key = sentence_ja if native == "en" else f"{native}:{sentence_ja}"
+    # from before other languages existed still hit.
+    cache_key = sentence_ja if answer == "en" else f"{answer}:{sentence_ja}"
     cached = await asyncio.to_thread(store.get_word_context, word, cache_key)
     if cached is not None:
         return {"context": cached}
     dependencies._take_use_slot(device, "explain_word")
     context = await asyncio.to_thread(
-        explain.word_context, word, sentence_ja, sentence_en, language=language, native=native
+        explain.word_context, word, sentence_ja, sentence_en, language=language, native=native,
+        answer=answer,
     )
     if context:
         await asyncio.to_thread(store.set_word_context, word, cache_key, context)
     else:
         # The CLI failed and nothing was cached, so a retap would take a second cap slot.
-        await asyncio.to_thread(dependencies._refund_use_slot, device, "explain_word", "")
+        await asyncio.to_thread(dependencies._refund_use_slot, device, "explain_word")
     return {"context": context}
 
 
@@ -60,6 +63,9 @@ class ExplainChatBody(BaseModel):
     history: list[dict] = []
     language: str = "ja"
     native: str = "en"
+    # The app's interface language, the one the answer is written in.
+    # Missing (an older client): the answer is written in `native`.
+    answer: str = ""
 
 
 @router.post("/shadow/explain-chat")
@@ -70,12 +76,13 @@ async def explain_chat(body: ExplainChatBody,
     "summary"} (any of the three may be absent). The thread itself lives in
     the client's own state, not persisted here. The opening turn of a thread
     (no history yet) is cached in sqlite as JSON, keyed on (sentence, marked
-    words, question): that is the Explain sheet's fixed question re-run on
-    the same selection, and it always gets the same answer. A follow-up turn
-    carries history and is never cached, since it depends on the thread so
-    far."""
+    words, answer language + question): that is the Explain sheet's fixed
+    question re-run on the same selection, and it always gets the same
+    answer. A follow-up turn carries history and is never cached, since it
+    depends on the thread so far."""
     dependencies.require_token(authorization)
-    question_key = body.question if body.native == "en" else f"{body.native}:{body.question}"
+    answer_lang = explain.answer_language(body.answer, body.native)
+    question_key = explain.cache_prefix(answer_lang) + body.question
     if not body.history:
         cached = await asyncio.to_thread(
             store.get_explain_answer, body.sentence_ja, body.marked, question_key
@@ -92,11 +99,12 @@ async def explain_chat(body: ExplainChatBody,
     raw = await asyncio.to_thread(
         explain.chat_answer, body.sentence_ja, body.sentence_en, body.marked,
         body.question, body.history, language=body.language, native=body.native,
+        answer=answer_lang,
     )
     answer = explain.parse_explain_answer(raw, body.sentence_ja)
     if not answer:
         # The CLI failed and nothing was cached, so a retap would take a second cap slot.
-        await asyncio.to_thread(dependencies._refund_use_slot, device, "explain", "")
+        await asyncio.to_thread(dependencies._refund_use_slot, device, "explain")
     if answer and not body.history:
         await asyncio.to_thread(
             store.set_explain_answer, body.sentence_ja, body.marked, question_key,

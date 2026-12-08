@@ -7,6 +7,7 @@ import logging
 import os
 import re
 import secrets
+from typing import NamedTuple
 
 from fastapi import HTTPException
 
@@ -145,13 +146,8 @@ def _ai_paused() -> bool:
     return guardrails._off("ai_jobs", "ai")
 
 
-def _take_use_slot(device: str, kind: str, charge: str = "") -> None:
-    """Per-owner daily cap for the cheap-but-not-free routes, counted in the
-    same builds table. Same rules as `_take_build_slot`: owner device exempt,
-    called after validation, and only on a cache miss where there is a cache.
-    `charge` names the energy price (a key of `energy.PRICES`) the call
-    spends, between the cap check and the slot write: a refused charge never
-    burns a slot and a cap 429 never burns energy."""
+def _take_use_slot(device: str, kind: str) -> None:
+    """Count a validated use of a free route against its per-device daily cap."""
     if _is_owner(device):
         return
     # --- ai-guardrails ---
@@ -163,8 +159,6 @@ def _take_use_slot(device: str, kind: str, charge: str = "") -> None:
         raise HTTPException(
             429, {"code": "daily_limit", "limit": limit, "kind": kind}
         )
-    if charge:
-        energy.charge(device, charge, False)
     store.log_build(device, kind)
 
 
@@ -179,53 +173,41 @@ def _principal_known(principal: str) -> bool:  # --- ai-guardrails ---
     ).fetchone() is not None
 
 
-def _refund_use_slot(device: str, kind: str, charge: str) -> None:
-    """Undoes `_take_use_slot` for a call whose AI step failed and cached
-    nothing: the energy and the cap slot both come back, so a failed call
-    costs nothing. For a free kind (charge "") the cap slot alone comes back;
-    for a paid kind only when a charge was refunded, so with SHADOW_ENERGY off
-    the routes behave as before."""
-    if not charge:
-        if not _is_owner(device):
-            store.unlog_build(device, kind)
-        return
-    if energy.refund(device, charge, _is_owner(device)):
+def _refund_use_slot(device: str, kind: str) -> None:
+    if not _is_owner(device):
         store.unlog_build(device, kind)
 
 
-def _refund_build_slot(device: str, kind: str, charge: str) -> None:
-    """Undoes `_take_build_slot` for a build that failed before it made any
-    line: the energy (when SHADOW_ENERGY is on) and the build slot, which is
-    also the daily AI-build budget, both come back. Owner exempt, as the
-    take was."""
-    if _is_owner(device):
-        return
-    if charge:
-        energy.refund(device, charge, False)
-    store.unlog_build(device, kind)
-    log.info("build slot %s/%s refunded to %s", kind, charge, device)
+class BuildSlot(NamedTuple):
+    id: int
+    charge_id: int | None = None
 
 
-def _refunding(job, island_id: str, device: str, kind: str, charge: str):
-    """`job` wrapped for background.add_task: once it ends, an island left
-    failed with no lines gets its build slot and energy back. `__wrapped__`
-    keeps the job reachable for tests."""
+def _refund_build_slot(device: str, slot: BuildSlot | None) -> None:
+    if slot is not None:
+        energy.refund(device, slot.charge_id)
+        store.remove_build(device, slot.id)
+
+
+def _refunding(job, island_id: str, device: str, slot: BuildSlot | None):
+    """Refund the specific slot and energy charge if the job leaves no lines."""
     @functools.wraps(job)
     async def run(*args, **kwargs) -> None:
         try:
             await job(*args, **kwargs)
         finally:
-            island = await asyncio.to_thread(store.get_island, island_id)
-            if island is not None and island["status"] == "failed" and not island["lines"]:
-                await asyncio.to_thread(_refund_build_slot, device, kind, charge)
+            if slot is not None:
+                island = await asyncio.to_thread(store.get_island, island_id)
+                if island is not None and island["status"] == "failed" and not island["lines"]:
+                    await asyncio.to_thread(_refund_build_slot, device, slot)
     return run
 
 
-def _take_build_slot(device: str, kind: str, charge: str = "") -> None:
+def _take_build_slot(device: str, kind: str, charge: str = "") -> BuildSlot | None:
     """Called immediately before the first write of a build, so a 400 on bad
     input never consumes a slot. The owner device is exempt. `kind` is
     "create" (record, file import, podcast import) or "rework" (regenerate,
-    re-voice); each has its own daily cap. `charge` as in `_take_use_slot`."""
+    re-voice); each has its own daily cap. `charge` names the energy price."""
     if _is_owner(device):
         return
     # --- ai-guardrails ---
@@ -240,20 +222,23 @@ def _take_build_slot(device: str, kind: str, charge: str = "") -> None:
             429, {"code": "daily_limit", "limit": limit, "kind": kind}
         )
     guardrails.check_budget(device)  # --- ai-guardrails ---
-    if charge:
-        energy.charge(device, charge, False)
-    store.log_build(device, kind)
+    charge_id = energy.charge(device, charge, False) if charge else None
+    try:
+        return BuildSlot(store.log_build(device, kind), charge_id)
+    except Exception:
+        energy.refund(device, charge_id)
+        raise
 
 
 # --- say-it ---
-def _take_say_slot(device: str) -> None:
+def _take_say_slot(device: str) -> BuildSlot | None:
     """`_take_build_slot` for one said sentence: the switch, its own daily
     cap, then the slot row. Say is free (no energy); "say" is not in
     guardrails.BUILD_KINDS, so it never eats the daily AI build budget.
-    Owner exempt, refunded by `_refund_build_slot(device, "say", "")`."""
+    The owner is exempt."""
     if _is_owner(device):
         return
     guardrails.check_switch("say")
     if store.count_builds_today(device, "say") >= config.DAILY_SAYS:
         raise HTTPException(429, {"code": "daily_limit", "limit": config.DAILY_SAYS, "kind": "say"})
-    store.log_build(device, "say")
+    return BuildSlot(store.log_build(device, "say"))

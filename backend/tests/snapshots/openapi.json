@@ -738,6 +738,11 @@
    },
    "ExplainChatBody": {
     "properties": {
+     "answer": {
+      "default": "",
+      "title": "Answer",
+      "type": "string"
+     },
      "history": {
       "default": [],
       "items": {
@@ -816,6 +821,36 @@
      "size"
     ],
     "title": "InitBody",
+    "type": "object"
+   },
+   "LabelBody": {
+    "properties": {
+     "label": {
+      "enum": [
+       "right",
+       "wrongly_rejected",
+       "wrongly_accepted"
+      ],
+      "title": "Label",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "title": "LabelBody",
     "type": "object"
    },
    "ReviewFinishedBody": {
@@ -2185,6 +2220,236 @@
     "summary": "Cosmetics Equip"
    }
   },
+  "/shadow/dev/asr": {
+   "get": {
+    "operationId": "list_asr_shadow_dev_asr_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-device",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Device",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-admin-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Admin-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Asr"
+   }
+  },
+  "/shadow/dev/asr/{asr_id}/audio": {
+   "get": {
+    "operationId": "asr_audio_shadow_dev_asr__asr_id__audio_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "asr_id",
+      "required": true,
+      "schema": {
+       "title": "Asr Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-device",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Device",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-admin-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Admin-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Asr Audio"
+   }
+  },
+  "/shadow/dev/asr/{asr_id}/label": {
+   "post": {
+    "operationId": "label_asr_shadow_dev_asr__asr_id__label_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "asr_id",
+      "required": true,
+      "schema": {
+       "title": "Asr Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-device",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Device",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-admin-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Admin-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LabelBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Label Asr"
+   }
+  },
   "/shadow/dev/coins": {
    "post": {
     "description": "Dev only: grants coins to the calling device. 404 in prod.",
@@ -3218,7 +3483,7 @@
   },
   "/shadow/explain-chat": {
    "post": {
-    "description": "One turn about a sentence, structured as {\"vocab\", \"grammar\",\n\"summary\"} (any of the three may be absent). The thread itself lives in\nthe client's own state, not persisted here. The opening turn of a thread\n(no history yet) is cached in sqlite as JSON, keyed on (sentence, marked\nwords, question): that is the Explain sheet's fixed question re-run on\nthe same selection, and it always gets the same answer. A follow-up turn\ncarries history and is never cached, since it depends on the thread so\nfar.",
+    "description": "One turn about a sentence, structured as {\"vocab\", \"grammar\",\n\"summary\"} (any of the three may be absent). The thread itself lives in\nthe client's own state, not persisted here. The opening turn of a thread\n(no history yet) is cached in sqlite as JSON, keyed on (sentence, marked\nwords, answer language + question): that is the Explain sheet's fixed\nquestion re-run on the same selection, and it always gets the same\nanswer. A follow-up turn carries history and is never cached, since it\ndepends on the thread so far.",
     "operationId": "explain_chat_shadow_explain_chat_post",
     "parameters": [
      {
@@ -3287,7 +3552,7 @@
   },
   "/shadow/explain-word": {
    "get": {
-    "description": "How one word functions in one particular sentence. Cached in sqlite,\nkeyed on (word, understood language + sentence_ja), since the same word\nin the same sentence answered in the same language always gets the same\nanswer. A cache hit is free; a miss is a Claude call and takes an\n`explain_word` slot from the daily cap.",
+    "description": "How one word functions in one particular sentence. Cached in sqlite,\nkeyed on (word, answer language + sentence_ja), since the same word in\nthe same sentence answered in the same language always gets the same\nanswer. `answer` is the app's interface language; an older client that\nomits it is answered in `native`. A cache hit is free; a miss is a\nClaude call and takes an `explain_word` slot from the daily cap.",
     "operationId": "explain_word_shadow_explain_word_get",
     "parameters": [
      {
@@ -3335,6 +3600,16 @@
       "schema": {
        "default": "en",
        "title": "Native",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "answer",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Answer",
        "type": "string"
       }
      },

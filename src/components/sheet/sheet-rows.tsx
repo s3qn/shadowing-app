@@ -1,9 +1,10 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fonts } from '@/constants/fonts';
 import { tide, withAlpha } from '@/constants/theme';
+import { COST_LOCKED_OPACITY } from '@/components/energy-bolt';
 import { useDir } from '@/lib/i18n';
 
 /** The row every sheet is built from: a menu action with an optional leading icon. */
@@ -23,9 +24,13 @@ type SheetActionProps = {
   onPress: () => void;
   /** A first-run guide anchor (`useGuideAnchor`) to measure this row by. */
   anchor?: { ref: Ref<View>; onLayout: () => void };
+  /** At the row's end: the cost tag of a paid action. */
+  trailing?: ReactNode;
+  /** A paid action the user cannot afford: dimmed, still tappable (the tap opens the out-of-energy sheet). */
+  locked?: boolean;
 };
 
-export function SheetAction({ label, hint, destructive, disabled, icon, discColor, onPress, anchor }: SheetActionProps) {
+export function SheetAction({ label, hint, destructive, disabled, icon, discColor, onPress, anchor, trailing, locked }: SheetActionProps) {
   const dir = useDir();
   // Same precedence as the label style array: destructive, then disabled overrides.
   const tint = disabled ? tide.textDim : destructive ? tide.record : discColor ? discColor : tide.text;
@@ -37,7 +42,7 @@ export function SheetAction({ label, hint, destructive, disabled, icon, discColo
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.row, dir.row, pressed && !disabled && styles.rowPressed]}>
+      style={({ pressed }) => [styles.row, dir.row, pressed && !disabled && styles.rowPressed, locked && !disabled && { opacity: COST_LOCKED_OPACITY }]}>
       <View style={[styles.lead, dir.row]}>
         {icon ? (
           discColor ? (
@@ -61,6 +66,7 @@ export function SheetAction({ label, hint, destructive, disabled, icon, discColo
           {hint ? <Text style={[styles.hint, dir.text]}>{hint}</Text> : null}
         </View>
       </View>
+      {trailing}
     </Pressable>
   );
 }

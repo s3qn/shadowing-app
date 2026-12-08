@@ -10,7 +10,7 @@ import { Segmented } from '@/components/segmented';
 import { SettingsRow, SettingsSection } from '@/components/tide/settings-row';
 import { Spacing, prism, tide } from '@/constants/theme';
 import { alertSheet, confirmSheet } from '@/lib/confirm-sheet';
-import { openSupportSheet, useIapReady } from '@/lib/iap';
+import { openSupportSheet, useSupportEntryVisible } from '@/lib/iap';
 import * as api from '@/lib/api';
 import { provider, signOut, signOutLocal, usingDevBypass } from '@/lib/auth';
 import { refreshBeta, useBetaFeatures } from '@/lib/beta';
@@ -51,7 +51,7 @@ export default function SettingsScreen() {
   const [streakHour, setStreakHourState] = useState(20);
   const streakBusy = useRef(false);
   // support-packs: the Support row shows only once StoreKit has the products (never on web, Expo Go or Android).
-  const iapReady = useIapReady();
+  const iapReady = useSupportEntryVisible();
 
   async function confirmSignOut() {
     try {

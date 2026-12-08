@@ -47,7 +47,7 @@ import { type RingMode } from '@/components/ring-button';
 import { GRAMMAR_LILAC } from '@/components/ruby-word';
 import { useWordHighlight } from '@/components/word-highlight';
 import { SymbolView } from 'expo-symbols'; // icon-buttons: retry/regenerate/refresh
-import { PrismButton } from '@/components/prism'; // icon-buttons: retry/regenerate/refresh
+import { PrimaryAction, PrismButton } from '@/components/prism'; // icon-buttons: retry/regenerate/refresh
 import { fonts } from '@/constants/fonts';
 // prism-player-buttons and icon-buttons: verb tokens
 import { Spacing, prism, tide, tideSkies, verb } from '@/constants/theme';
@@ -1898,6 +1898,9 @@ export default function IslandScreen() {
     // Still building, failed, or interrupted with nothing left: never a
     // silent spinner. Offer the way out.
     const busy = island.status === 'pending' || island.status === 'working';
+    // A recording nobody could understand (or that gave no lines): the way on is a new take, never a paid Regenerate.
+    const unclear =
+      !busy && island.source === 'voice' && ['not_understood', 'no_lines', 'transcribe_empty'].includes(island.error_code);
     return (
       <SafeAreaView edges={['bottom']} style={StyleSheet.flatten([styles.fill, { backgroundColor: sky.top }])}>
         {header(false)}
@@ -1906,10 +1909,19 @@ export default function IslandScreen() {
             <CatConstellation label={t('player.stillBuildingThisIsland')} />
           ) : (
             <Text style={[styles.body, { color: tide.record }]}>
-              {api.islandErrorText(island)}
+              {unclear ? t('islandError.not_understood') : api.islandErrorText(island)}
             </Text>
           )}
-          {!busy ? (
+          {unclear ? (
+            <PrimaryAction
+              label={t('record.recordAgain')}
+              onPress={() => {
+                void api.deleteIsland(island.id).catch(() => {});
+                invalidateCachedIsland(island.id);
+                router.replace('/record');
+              }}
+            />
+          ) : !busy ? (
             // icon-buttons: Regenerate
             <View style={{ alignItems: 'center' }}>
               <PrismButton

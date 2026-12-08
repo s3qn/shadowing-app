@@ -150,10 +150,16 @@ CREATE TABLE IF NOT EXISTS energy_ledger (
   kind        TEXT NOT NULL,
   units       INTEGER NOT NULL,
   from_grant  INTEGER NOT NULL DEFAULT 0,
+  refund_for  INTEGER,
   created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_energy_ledger_device_created ON energy_ledger(device, created_at);
 CREATE INDEX IF NOT EXISTS idx_energy_ledger_created ON energy_ledger(created_at);
+CREATE TABLE IF NOT EXISTS energy_free (
+  device   TEXT PRIMARY KEY,
+  balance  INTEGER NOT NULL,
+  day      TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS energy_warned (
   day TEXT PRIMARY KEY
 );

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
+import { COST_LOCKED_OPACITY } from '@/components/energy-bolt';
 import { PrismButton } from '@/components/prism/prism-button';
 import { prism } from '@/constants/theme';
 
@@ -17,28 +18,30 @@ type ActionProps = {
 /**
  * The one main action of a screen (Build, Shadow it, Start): a big pill in
  * the speak colour, switched on, with the Tide Drop press. `trailing` is the
- * slot after the label (the energy cost chip).
+ * slot after the label (the cost tag). `locked` is a paid action the user
+ * cannot afford: unlit and dimmed, still tappable (the tap opens the out-of-energy sheet).
  */
 export function PrimaryAction({
   label,
   onPress,
   disabled,
   trailing,
+  locked,
   containerStyle,
   accessibilityLabel,
   testID,
-}: ActionProps & { trailing?: ReactNode }) {
+}: ActionProps & { trailing?: ReactNode; locked?: boolean }) {
   return (
     <PrismButton
       shape="pill"
       verb="speak"
-      on
+      on={!locked}
       height={prism.sizes.bigRound}
       label={label}
       trailing={trailing}
       onPress={onPress}
       disabled={disabled}
-      containerStyle={containerStyle}
+      containerStyle={[containerStyle, locked && !disabled ? { opacity: COST_LOCKED_OPACITY } : null]}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       testID={testID}

@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts } from '@/constants/fonts';
 import { tide } from '@/constants/theme';
 import { useDir, useT } from '@/lib/i18n';
+import { sheetGone, sheetShown } from '@/lib/sheet-stack';
 
 const OPEN_MS = 240;
 const CLOSE_MS = 200;
@@ -125,6 +126,13 @@ export function BottomSheet({ open, onClose, onDismissed, onOpened, onProgress, 
   // flips to false, instead of inline in the animation callback above: that
   // callback and the `setMounted(false)` it triggers land in the same turn,
   // so calling `onDismissed` there could beat React to unmounting the Modal.
+  // Counted for `afterSheets` while the Modal is in the tree; the cleanup also covers a screen that unmounts mid-sheet.
+  useEffect(() => {
+    if (!mounted) return;
+    sheetShown();
+    return sheetGone;
+  }, [mounted]);
+
   const wasMounted = useRef(mounted);
   useEffect(() => {
     if (wasMounted.current && !mounted) onDismissed?.();

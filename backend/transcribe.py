@@ -13,11 +13,13 @@ BLOCKING. Callers must use asyncio.to_thread, or the whole API freezes for the
 duration of the transcription.
 """
 
+import json
 import logging
 import os
 import sys
 import threading
 import time
+import unicodedata
 from pathlib import Path
 
 import lang_text
@@ -171,6 +173,133 @@ def warm_up() -> None:
         log.exception("whisper warm-up failed")
 
 
+# --- unclear speech ---
+# One decision for every recording that becomes content. Hard rejects first,
+# then a soft score (two points reject). Numbers come from
+# research/unclear-speech.md; the hallucination phrases live in
+# whisper_hallucinations.json so they can grow without a code change.
+MIN_LETTERS = 2
+MIN_SPEECH_S = 0.4
+MAX_COMPRESSION = 2.4
+UNCLEAR_NO_SPEECH = 0.8
+UNCLEAR_LOGPROB = -1.5
+UNCLEAR_LOGPROB_HE = -1.8
+SOFT_REJECT_POINTS = 2
+MIN_WORDS_FOR_WORD_P = 3
+MAX_LETTERS_PER_S = 25.0
+MAX_CJK_PER_S = 12.0
+BLOCKLIST_OK_SPEECH_S = 1.5
+BLOCKLIST_OK_NO_SPEECH = 0.3
+CJK_LANGS = ("ja", "zh", "ko")
+_BLOCKLIST_PATH = Path(__file__).with_name("whisper_hallucinations.json")
+_BLOCKLIST: dict[str, frozenset[str]] | None = None
+
+
+def _norm(text: str) -> str:
+    """Lowercase, NFKC, letters and digits only: "Thanks for watching!" and
+    "thanks for watching" compare equal."""
+    folded = unicodedata.normalize("NFKC", text or "").casefold()
+    return "".join(ch for ch in folded if ch.isalnum())
+
+
+def _blocklist() -> dict[str, frozenset[str]]:
+    global _BLOCKLIST
+    if _BLOCKLIST is None:
+        try:
+            raw = json.loads(_BLOCKLIST_PATH.read_text("utf-8"))
+        except (OSError, ValueError):
+            log.exception("hallucination blocklist unreadable")
+            raw = {}
+        _BLOCKLIST = {k: frozenset(_norm(p) for p in v if _norm(p)) for k, v in raw.items()}
+    return _BLOCKLIST
+
+
+def _blocked(signals: dict, langs: set[str]) -> bool:
+    """The whole transcript, or every non-empty segment, is a listed phrase."""
+    phrases = frozenset().union(*(_blocklist().get(code, frozenset()) for code in langs))
+    if not phrases:
+        return False
+    if _norm(signals.get("text") or "") in phrases:
+        return True
+    segs = [_norm(s.get("text") or "") for s in signals.get("segments") or []]
+    segs = [s for s in segs if s]
+    return bool(segs) and all(s in phrases for s in segs)
+
+
+def unclear_reason(signals: dict, lang: str = "", auto_detected: bool = False) -> str | None:
+    """Why a recording cannot be used, or None when it is clear enough. `signals`
+    is a `transcribe()` result; a missing signal is neutral, so a result with
+    only text and two scores still works. Pure, no model needed. Logs one line
+    per decision for tuning."""
+    text = (signals.get("text") or "").strip()
+    lang = lang or signals.get("language") or ""
+    logprob = float(signals.get("avg_logprob", 0.0) or 0.0)
+    no_speech = float(signals.get("no_speech_prob", 0.0) or 0.0)
+    compression = float(signals.get("compression_ratio", 0.0) or 0.0)
+    speech_s = signals.get("duration_after_vad")
+    total_s = signals.get("duration")
+    probs = [p for p in signals.get("word_probs") or [] if isinstance(p, (int, float))]
+    lang_prob = signals.get("language_probability")
+    letters = sum(1 for ch in text if ch.isalnum())
+    cjk = lang in CJK_LANGS or (signals.get("language") or "") in CJK_LANGS
+    he = lang == "he"
+    langs = {c for c in (lang, signals.get("language") or "") if c}
+    hit = _blocked(signals, langs) if letters else False
+
+    reason = None
+    points: list[str] = []
+    if letters < MIN_LETTERS:
+        reason = "empty"
+    elif speech_s is not None and speech_s < MIN_SPEECH_S:
+        reason = "vad"
+    elif hit and not he and not (
+        speech_s is not None and speech_s >= BLOCKLIST_OK_SPEECH_S and no_speech < BLOCKLIST_OK_NO_SPEECH
+    ):
+        reason = "blocklist"
+    elif compression > MAX_COMPRESSION:
+        reason = "compression"
+    elif no_speech > UNCLEAR_NO_SPEECH:
+        reason = "no_speech"
+    elif logprob < (UNCLEAR_LOGPROB_HE if he else UNCLEAR_LOGPROB):
+        reason = "logprob"
+    else:
+        if hit:
+            points.append("blocklist")
+        if logprob < -1.0:
+            points.append("logprob")
+        if no_speech > 0.5:
+            points.append("no_speech")
+        if len(probs) >= MIN_WORDS_FOR_WORD_P:
+            if sum(probs) / len(probs) < 0.55:
+                points.append("wp_mean")
+            if min(probs) < 0.05 and sum(1 for p in probs if p < 0.3) * 2 >= len(probs):
+                points.append("wp_min")
+        if auto_detected and lang_prob is not None and lang_prob < 0.6:
+            points.append("lang_prob")
+        if speech_s is not None and total_s and speech_s / total_s < 0.25 and speech_s < 2:
+            points.append("speech_ratio")
+        if speech_s:
+            rate = letters / speech_s
+            if rate > (MAX_CJK_PER_S if cjk else MAX_LETTERS_PER_S):
+                points.append("rate")
+        if len(points) >= SOFT_REJECT_POINTS:
+            reason = "score:" + "+".join(points)
+
+    log.info(
+        "unclear? reason=%s points=%s lang=%s auto=%s letters=%d speech_s=%s lp=%.2f nsp=%.2f cr=%.2f "
+        "wp_n=%d lang_p=%s",
+        reason, "+".join(points) or "-", lang, auto_detected, letters,
+        "?" if speech_s is None else f"{speech_s:.1f}", logprob, no_speech, compression,
+        len(probs), "?" if lang_prob is None else f"{float(lang_prob):.2f}",
+    )
+    return reason
+
+
+def is_unclear(result: dict) -> bool:
+    """True when `unclear_reason` finds a reason. Kept for callers that only need the verdict."""
+    return unclear_reason(result) is not None
+
+
 def transcribe(
     audio_path: Path,
     language: str | None = None,
@@ -231,7 +360,19 @@ def transcribe(
                           without_timestamps=not word_timestamps)
         if initial_prompt:
             kwargs["initial_prompt"] = initial_prompt
-        segments, info = wm.transcribe(str(audio_path), **kwargs)
+        try:
+            segments, info = wm.transcribe(str(audio_path), **kwargs)
+            segments = list(segments)
+        except Exception:
+            if not (kwargs.get("vad_filter") or kwargs.get("word_timestamps")):
+                raise
+            # A model without alignment heads or the VAD asset (the ivrit
+            # model is untested with either): decode plain, signals still work.
+            log.exception("transcribe: vad/word timestamps failed, retrying plain")
+            word_timestamps = False
+            kwargs.update(vad_filter=False, word_timestamps=False)
+            segments, info = wm.transcribe(str(audio_path), **kwargs)
+            segments = list(segments)
         heard = getattr(info, "language", None) or language or ""
 
         def script(s: str) -> str:
@@ -239,11 +380,22 @@ def transcribe(
 
         seg_list = []
         words: list[dict] = []
+        word_probs: list[float] = []
+        weights: list[float] = []
+        no_speech: list[float] = []
+        logprobs: list[float] = []
+        compression = 0.0
         for s in segments:
+            weights.append(max(float(s.end) - float(s.start), 0.01))
+            no_speech.append(float(getattr(s, "no_speech_prob", 0.0) or 0.0))
+            logprobs.append(float(getattr(s, "avg_logprob", 0.0) or 0.0))
+            compression = max(compression, float(getattr(s, "compression_ratio", 0.0) or 0.0))
             seg_words = [
                 {"start": float(w.start), "end": float(w.end), "text": script(w.word)}
                 for w in (s.words or [])
             ] if word_timestamps else []
+            if word_timestamps:
+                word_probs.extend(float(getattr(w, "probability", 1.0) or 0.0) for w in (s.words or []))
             seg_list.append({
                 "start": float(s.start),
                 "end": float(s.end),
@@ -251,6 +403,7 @@ def transcribe(
                 "words": seg_words,
             })
             words.extend(seg_words)
+        total_w = sum(weights)
         text = " ".join(s["text"] for s in seg_list if s["text"]).strip()
         if word_timestamps and words:
             try:
@@ -275,6 +428,13 @@ def transcribe(
             "language": getattr(info, "language", "") or "",
             "segments": seg_list,
             "words": words,
+            "no_speech_prob": sum(v * w for v, w in zip(no_speech, weights)) / total_w if no_speech else 0.0,
+            "avg_logprob": sum(v * w for v, w in zip(logprobs, weights)) / total_w if logprobs else 0.0,
+            "compression_ratio": compression,
+            "word_probs": word_probs,
+            "language_probability": getattr(info, "language_probability", None),
+            "duration": getattr(info, "duration", None),
+            "duration_after_vad": getattr(info, "duration_after_vad", None) if kwargs.get("vad_filter") else None,
         }
     except Exception:
         log.exception("transcribe failed for %s", audio_path)

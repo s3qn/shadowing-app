@@ -66,7 +66,7 @@ async def import_podcast_episode(
         raise HTTPException(400, "that url could not be used")
 
     island_title = title.strip() or "Podcast episode"
-    dependencies._take_build_slot(device, "create", "import")
+    slot = dependencies._take_build_slot(device, "create", "import")
     tmp_dir = Path(tempfile.mkdtemp(prefix="podcast-"))
     island_id = store.create_island(
         "simple", speaker, language=language, native=native, source="podcast", source_name=title,
@@ -74,7 +74,7 @@ async def import_podcast_episode(
     )
     store.start_build(island_id)
     background.add_task(
-        dependencies._refunding(build._build_podcast, island_id, device, "create", "import"), island_id, audio_url, island_title, float(start_min) * 60.0, tmp_dir,
+        dependencies._refunding(build._build_podcast, island_id, device, slot), island_id, audio_url, island_title, float(start_min) * 60.0, tmp_dir,
         language, native,
     )
     return {"id": island_id, "status": "pending"}

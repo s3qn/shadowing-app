@@ -403,6 +403,12 @@ def test_chat_answer_ja_en_prompt_is_byte_identical_to_before_languages(monkeypa
     assert 'Leave "reading" empty' not in prompt
     assert "Answer in" not in prompt
 
+    # An English interface with Hebrew as the understood language (Sean's
+    # setup) gets exactly the same launch prompt.
+    explain.chat_answer("学校に行きます。", "I go to school.", [], "what does this mean?", [],
+                        native="he", answer="en")
+    assert captured["input"] == prompt
+
 
 def test_chat_answer_ja_he_prompt_answers_in_hebrew(monkeypatch):
     captured = {}
@@ -447,3 +453,75 @@ def test_word_context_prompt_asks_meaning_first_in_native_language(monkeypatch):
         assert "short gloss in Hebrew" in prompt
         assert "at most one short usage note" in prompt
         assert "Answer in Hebrew." in prompt
+
+
+# -- answer language ----------------------------------------------------------
+
+TEN = ("ja", "es", "en", "fr", "pt", "zh", "ko", "de", "he", "ar")
+
+
+def _capture_prompts(monkeypatch):
+    seen = []
+
+    def fake_run(argv, input=None, **kwargs):
+        seen.append(input)
+        return FakeCompleted(returncode=0, stdout="answer")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    return seen
+
+
+def test_answer_language_prefers_interface_then_understood_then_english():
+    assert explain.answer_language("en", "he") == "en"
+    assert explain.answer_language("ko", "he") == "ko"
+    assert explain.answer_language("", "he") == "he"
+    assert explain.answer_language("zz", "zz") == "en"
+    assert explain.cache_prefix("en") == ""
+    assert explain.cache_prefix("he") == "in-he:"
+
+
+def test_chat_answer_ja_he_names_the_answer_language_for_every_field(monkeypatch):
+    # The bug: a Hebrew learner of Japanese got meanings, grammar notes and
+    # the summary all in Japanese, because "Answer in Hebrew." came once at
+    # the very end.
+    seen = _capture_prompts(monkeypatch)
+
+    explain.chat_answer("よし、これ一文だけの実験だよ。", "", ["実験だ"], "explain", [], native="he")
+
+    prompt = seen[0]
+    assert ('Write every vocab "meaning", every grammar "explanation" and the '
+            '"summary" in Hebrew. Never write them in Japanese') in prompt
+    assert prompt.endswith("Answer in Hebrew. Now output the JSON object and nothing else.")
+
+
+def test_chat_answer_every_learning_and_interface_language_pair(monkeypatch):
+    seen = _capture_prompts(monkeypatch)
+    names = explain.LANGUAGE_NAMES
+    for learning in TEN:
+        for ui in TEN:
+            seen.clear()
+            explain.chat_answer("S.", "T.", [], "explain", [], language=learning,
+                                native="en", answer=ui)
+            prompt = seen[0]
+            if learning == "ja" and ui == "en":
+                assert "Answer in" not in prompt
+                continue
+            assert f"a {names[learning]} sentence" in prompt
+            assert f'"summary" in {names[ui]}.' in prompt
+            assert prompt.endswith(f"Answer in {names[ui]}. Now output the JSON object and nothing else.")
+            assert ("Never write them in" in prompt) == (learning != ui)
+
+
+def test_word_context_answers_in_the_interface_language(monkeypatch):
+    seen = _capture_prompts(monkeypatch)
+    names = explain.LANGUAGE_NAMES
+    for ui in TEN:
+        seen.clear()
+        explain.word_context("palabra", "Una frase.", "", language="es", native="he", answer=ui)
+        assert f"Answer in {names[ui]}." in seen[0]
+    # Japanese with an English interface keeps the launch prompt even when
+    # the understood language is Hebrew.
+    seen.clear()
+    explain.word_context("学校", "学校に行きます。", "", language="ja", native="he", answer="en")
+    assert seen[0].startswith("You explain how one Japanese word functions")
+    assert "Answer in" not in seen[0]

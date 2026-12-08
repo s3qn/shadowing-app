@@ -115,8 +115,8 @@ export function StatsChips({ log, dueCount, onStreak, energy, onEnergy, energyAc
           </View>
         </Chip>
         {energyOn && energy ? (
-          <Chip wide onPress={onEnergy} label={t('energy.a11y', { n: energyLeft, max: energy.daily_max })}>
-            <EnergyMeter variant="chip" left={energyLeft} max={energy.daily_max} active={energyActive} />
+          <Chip wide onPress={onEnergy} label={t('energy.a11y', { n: energyLeft })}>
+            <EnergyMeter variant="chip" left={energyLeft} free={energy.daily_left} max={energy.daily_max} active={energyActive} />
           </Chip>
         ) : null}
       </View>

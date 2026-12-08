@@ -90,7 +90,7 @@ async def import_youtube_captions(
         raise HTTPException(400, {"code": "no_captions"})
 
     island_title = title.strip()[:200] or "YouTube video"
-    dependencies._take_build_slot(device, "create", "import")
+    slot = dependencies._take_build_slot(device, "create", "import")
     island_id = store.create_island(
         "simple", speaker, language=language, native=native, source="youtube",
         source_name=video_id, device=device,
@@ -107,7 +107,7 @@ async def import_youtube_captions(
              len(context["chapters"]))
     await asyncio.to_thread(captions._write_captions_json, island_id, video_id, body.get("events"), asr_events)
     background.add_task(
-        dependencies._refunding(captions._build_from_captions,island_id, device, "create", "import"),
+        dependencies._refunding(captions._build_from_captions,island_id, device, slot),
         island_id, lines, island_title, language, native,
         any(ln.get("pieces") for ln in lines), asr_tokens=tokens,
     )

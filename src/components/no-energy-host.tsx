@@ -35,9 +35,9 @@ import { PrismButton } from '@/components/prism/prism-button';
 import { BottomSheet, type SheetMotion } from '@/components/sheet/bottom-sheet';
 import { fonts } from '@/constants/fonts';
 import type { Energy } from '@/lib/api';
-import { canAfford, clearNoEnergy, refillCountdown, useEnergy, useMinute, useNoEnergy } from '@/lib/energy';
+import { canAfford, clearNoEnergy, refillCountdown, untilRefill, useEnergy, useMinute, useNoEnergy } from '@/lib/energy';
 import { useDir, useT } from '@/lib/i18n';
-import { openSupportSheet, useIapReady } from '@/lib/iap';
+import { openSupportSheet, useSupportEntryVisible } from '@/lib/iap';
 
 const RING = 132;
 const STROKE = 8;
@@ -88,7 +88,7 @@ type SheetProps = { open: boolean; energy: Energy | null; onClose: () => void; o
 export function EnergyEmptySheet({ open, energy, onClose, onDismissed }: SheetProps) {
   const router = useRouter();
   // The Support row shows only once StoreKit has the products (never on web, Expo Go or Android).
-  const iapReady = useIapReady();
+  const iapReady = useSupportEntryVisible();
   // The sheet's motion values, handed over once on mount: state for the body's render, and the same
   // object in a ref for the handlers, which write `stepBack` (a write through state would be a mutation).
   const motionRef = useRef<SheetMotion | null>(null);
@@ -258,7 +258,7 @@ function EmptyBody({ open, motion, energy, now, showSupport, onPractice, onSuppo
     transform: [{ translateX: 3 * chev.value * sign }, { scaleX: sign }],
   }));
 
-  const time = h > 0 ? `${h}h ${m}m` : `${m}m`;
+  const time = untilRefill(energy?.refill_at, now, t);
 
   return (
     <View style={styles.body}>
@@ -274,11 +274,11 @@ function EmptyBody({ open, motion, energy, now, showSupport, onPractice, onSuppo
               {h > 0 ? (
                 <>
                   <Odometer value={rolled ? h : 0} reducedMotion={reduced} textStyle={styles.count} h={COUNT_H} />
-                  <Text style={styles.count}>h </Text>
+                  <Text style={styles.count}>{t('energy.unit.h')} </Text>
                 </>
               ) : null}
               <Odometer value={rolled ? m : 0} reducedMotion={reduced} textStyle={styles.count} h={COUNT_H} />
-              <Text style={styles.count}>m</Text>
+              <Text style={styles.count}>{t('energy.unit.m')}</Text>
             </View>
           </View>
         </View>

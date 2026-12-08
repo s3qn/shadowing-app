@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import * as api from '@/lib/api';
+import { openFromModal } from '@/lib/leave-modal';
 
 /** How long the finished island sits on screen, glowing, before the screen
  * navigates away. */
@@ -15,9 +16,9 @@ type BuildRoute = '/review' | '/island/[id]' | '/podcast/[id]' | '/video/[id]';
 /** Polls a building island every 2s, holds the finished one on screen for a
  * beat, then replaces the route with `route`. A null route holds the ready
  * glow and stays: the screen shows the result itself. `onFail` gets the error
- * text when the build fails; `onLand` gets the island id just before the
- * navigation. `stop` clears the poll and the hold; it also runs on unmount. */
-export function useFollowBuild(route: BuildRoute | null, onFail: (message: string) => void, onLand?: (id: string) => void) {
+ * text, its code and the island id when the build fails; `onLand` gets the island id just before the
+ * navigation. `fromModal` leaves a modal screen (record) instead of replacing it. `stop` clears the poll and the hold; it also runs on unmount. */
+export function useFollowBuild(route: BuildRoute | null, onFail: (message: string, code: string, id: string) => void, onLand?: (id: string) => void, fromModal = false) {
   const router = useRouter();
   const [stage, setStage] = useState('queued');
   const [etaS, setEtaS] = useState<number | null>(null);
@@ -71,12 +72,15 @@ export function useFollowBuild(route: BuildRoute | null, onFail: (message: strin
             setStage('ready');
             readyTimerRef.current = setTimeout(() => {
               onLandRef.current?.(id);
-              if (route) router.replace({ pathname: route, params: { id } });
+              if (!route) return;
+              const href = { pathname: route, params: { id } };
+              if (fromModal) openFromModal(router, href);
+              else router.replace(href);
             }, READY_HOLD_MS);
           } else if (island.status === 'failed') {
             if (pollRef.current) clearInterval(pollRef.current);
             pollRef.current = null;
-            onFailRef.current(api.islandErrorText(island));
+            onFailRef.current(api.islandErrorText(island), island.error_code, id);
           }
         } catch {
           // A dropped poll is not fatal, the next tick retries.

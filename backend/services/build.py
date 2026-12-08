@@ -12,6 +12,7 @@ from pathlib import Path
 import config
 import corpus
 import cues
+import dev_asr
 import eta
 import export
 import generate
@@ -170,6 +171,9 @@ def _script_language(text: str) -> str:
     return ""
 
 
+NOT_UNDERSTOOD_MSG = "The recording could not be understood."
+
+
 async def _build_island(island_id: str, audio_path: Path, complexity: str,
                         speaker: int, count: int, register: str = "polite",
                         learning: str = "ja", native: str = "en",
@@ -184,14 +188,23 @@ async def _build_island(island_id: str, audio_path: Path, complexity: str,
         text, language = transcript, _script_language(transcript)
         if not text:
             store.set_stage(island_id, "transcribing")
-            result = await asyncio.to_thread(transcribe.transcribe, audio_path)
+            result = await asyncio.to_thread(
+                transcribe.transcribe, audio_path, word_timestamps=True, vad=True)
             text = result.get("text", "")
             language = result.get("language", "")
-            if not text:
+            if not result.get("ok", True) and not text:
                 store.set_failed(
                     island_id, "Nothing could be transcribed from that recording.",
                     "transcribe_empty",
                 )
+                return
+            reason = transcribe.unclear_reason(result, language, auto_detected=True)
+            dev_asr.record("topic" if topic else "island", island_id, audio_path, result, reason, language)
+            if reason:
+                # Before the LLM: nothing was understood, so nothing is written
+                # or paid for (the refunding wrapper gives the energy back).
+                log.info("island %s not understood: %s, %d chars", island_id, reason, len(text))
+                store.set_failed(island_id, NOT_UNDERSTOOD_MSG, "not_understood")
                 return
             store.set_transcript(island_id, text)
             log.info("island %s transcript: %d chars, language=%s",
@@ -218,8 +231,14 @@ async def _build_island(island_id: str, audio_path: Path, complexity: str,
             learning=learning, native=native, **({"seed": seed} if topic else {}),
         )
         lines = generated.get("lines") or []
+        if generated.get("unclear"):
+            # The model's own "unclear" answer lands here too: the safety net behind the scores.
+            store.set_failed(island_id, NOT_UNDERSTOOD_MSG, "not_understood")
+            return
         if not lines:
-            store.set_failed(island_id, "No lines could be generated.", "no_lines")
+            store.set_failed(
+                island_id, "Could not generate sentences. Try building again.", "generation_failed",
+            )
             return
 
         store.set_stage(island_id, "speaking")
@@ -561,7 +580,7 @@ async def _build_say(island_id: str, wav: Path, speaker: int, register: str,
     """Transcribe the native sentence, ask for the line(s) in `learning`,
     voice them, mark the island ready with the native sentence as its title.
     A non-empty `transcript` (dev only) skips whisper. The whole clip is 1 to
-    15 s, so whisper runs with no VAD and no fast flag."""
+    15 s, so whisper runs with VAD and word scores (the unclear check) and no fast flag."""
     try:
         text = (transcript or "").strip()
         if not text:
@@ -576,16 +595,24 @@ async def _build_say(island_id: str, wav: Path, speaker: int, register: str,
             model = "he" if lang == "he" else "default"
             result = await asyncio.to_thread(
                 transcribe.transcribe, wav, lang_text.asr_language(lang),
-                model=model, **_asr_steer(lang))
+                word_timestamps=True, vad=True, model=model, **_asr_steer(lang))
             if lang != native:
                 native = lang
                 store.set_island_native(island_id, lang)
             text = (result.get("text") or "").strip()
-            if not text:
+            if not text and not result.get("ok", True):
                 store.set_failed(
                     island_id, "Nothing could be transcribed from that recording.",
                     "transcribe_empty",
                 )
+                return
+            reason = transcribe.unclear_reason(result, lang)
+            dev_asr.record("say", island_id, wav, result, reason, lang)
+            if reason:
+                # Same handling as the island path: before the LLM, so nothing is
+                # written, and the refunding wrapper gives the slot back.
+                log.info("say %s not understood: %s, %d chars", island_id, reason, len(text))
+                store.set_failed(island_id, NOT_UNDERSTOOD_MSG, "not_understood")
                 return
         store.set_transcript(island_id, text)
 

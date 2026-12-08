@@ -75,6 +75,71 @@ crash. Fix: guard each dismissAll() with router.canDismiss().
   on the phone, suspect the cat stage canvas in cat-stage.tsx.
 - iPhone SE (375x667): the video player has no room for the line card at all.
 
+### ET-18 · bug · P1 · in progress
+**Leaving Practice mid-session lands on the island with an old take card (Sean, 2026-11-06, phone test of fdce980).**
+- Approved fix in progress: the stage chevron goes straight back to Practice and shows the existing session recap.
+
+### ET-19 · bug · P2 · in progress
+**Take card shows "Could not follow the take" next to "Score 100 · Kept up with 4 of 4 words" (Sean, 2026-11-06).**
+- Approved fix in progress: a dim "Pitch line not available for this take" when the words pass.
+
+### ET-20 · bug · P2 · open
+**Flicker in the ladder's top progress bar (Sean, 2026-11-06).**
+- (a) a small flicker while a segment fills; (b) on a stage change the segment shows full for a moment, then empties fast. Scientists are investigating.
+
+### ET-21 · bug · P3 · not-a-bug (dev tools only)
+**Floating gear button sits on top of the big "20" on the Practice screen (seen by Claude, Sean to confirm, 2026-11-06).**
+- UPDATE 2026-11-06: the same floating gear button also covers the "One sentence" segment on New island and the edge of "Practice now" on Home. Not app code: it is the Expo Go / dev-client native "Tools" button (not in src/ or app.json; production builds do not have it). Sean can hide it from the Expo dev menu ("Show tools button"); a dev-client rebuild can disable it via the expo-dev-menu config option.
+
+### ET-22 · bug · P2 · open
+**After Practice now, the Cat Constellation Loading screen still shows for about 1s on the phone (seen by Claude, 2026-11-06).**
+- Last night's speed fix (fdce980) removed it on web only.
+
+### ET-23 · bug · P1 · open · confirmed by Sean, design pending
+**Between lines, after Compare, island player chrome with the cat bubble "That sounded easy for you. Skip lines like it?" shows for about 5s before the next line's stage (seen by Claude, also Tester finding 2, 2026-11-06).**
+- Sean confirmed 2026-11-06, high priority: "I don't want it to go there at all." Instead, between lines in a Practice session, show a screen that says the next sentence starts in 3, 2, 1 (no island player, no take card, no cat bubble in that gap).
+- Design pending Sean's pick. Part of the 3-2-1 count-in board, BL-106 (research/pre-animator/practice-countin/, which covers session start and between lines).
+
+### ET-24 · bug · P2 · open
+**Home island card titles clip descenders: the bottom of "g", "q", "p" is cut ("Getting around", "Everyday questions", "Shopping").** Seen on Sean's phone, Home screenshot, 2026-11-06.
+- Sean: "צריך לתקן את הג'י... גם אותיות אחרות... הן נחתכות קצת" (fix the g, other letters are also cut a little).
+- Likely cause: `styles.cardTitle` in `src/components/home/island-row.tsx` (fontSize 17, fonts.serifJp, no lineHeight). Verify before fixing; a tight line box clips descenders.
+
+### ET-25 · bug · P2 · fixed in practice-list worktree, uncommitted, waiting for Sean's phone check
+**New island: the "Cancel" header button is a button inside a button (2026-11-06, Sean's iPhone screenshot of "New island", src/app/record.tsx).**
+- iOS 26 draws a glass capsule around the header item, and our own capsule sits inside it. The inner one is off-centre and shows a red/blue rim. Same family as BL-103 (Practice help "?" button).
+- Fix: src/components/header-close-pill.tsx bare iOS label; also fixes the import and build-progress headers. Uncommitted, waiting for Sean's phone check.
+
+### ET-26 · copy · P3 · fixed in practice-list worktree, uncommitted, waiting for Sean's phone check
+**New island repeats itself: "Say one sentence in English." then "Say what you want to say, in English." (2026-11-06, Sean).**
+- Fix: record.say.hint en/he strings. The second line becomes "It comes back in Japanese, voiced, ready to shadow."
+- Seen, waiting for Sean (no fix approved yet): (a) a grey full-width strip under the dotted line before recording is unexplained; (b) a large empty gap above the record button.
+
+### ET-27 · bug · P2 · fixed in practice-list worktree, uncommitted, waiting for Sean's phone check
+**New island: the "⚡ 1" energy badge has no explanation (2026-11-06, Sean).**
+- Fix: PopoverBubble side="bottom" on the badge. A tap opens a short note saying what energy is, how much is left, and when it refills. Part of the energy meter in BL-52.
+
+### ET-28 · bug · P1 · open, fix direction waiting for Sean
+**New island: speech-to-text mishears Hebrew, and the island is built from the wrong words (2026-11-06, Sean, TestFlight build 23).**
+- Sean said in Hebrew that he ate rice and chicken (עוף) and it was tasty. The transcript came back with "ביצה נאה" instead of "עוף", and the generated sentence was about the egg, not rice and chicken.
+- Cause (verified in the prod log, 17:08:34): the take was transcribed with `lang=en`. services/build.py `_build_say` passes `native` as whisper's language, and record.tsx takes `native` from settings `understoodLanguage`, which is English on a fresh account. Whisper forced to English on Hebrew speech translates it, losing words. On 9 earlier prod takes, medium forced to `en` turned "Dead Sea" into "Salt Lake" and "flu" into "nap".
+- Model test on those 9 takes (241 s of Hebrew, CPU int8): medium 0.38x real time, 2.7 GB; large-v3 0.51x, 3.1 GB, no punctuation; ivrit-ai large-v3-turbo 0.35x, 1.7 GB, best punctuation and most words right. The language bug matters far more than model size.
+- Fix in progress: et28-hebrew-asr worktree (detect he/en, ivrit-ai model for Hebrew).
+- Options proposed: (1) the generator treats the transcript as possibly misheard and picks the plausible meaning; (2) a "this is what I heard" check before building, where tapping a wrong word lets you re-say it (no typing); (3) a stronger Hebrew model (whisper large-v3 or a Hebrew fine-tune), measured for speed and RAM on this box.
+
+### ET-29 · bug · P1 · open
+**Onboarding and first practice, from Sean's screen recording on build 23 (2026-11-06, upload 20261106T174226Z, frames read at 1 fps).**
+- (a) 0:26 "I want to learn": the Continue button sits on top of the last language row (Português is cut under it, no bottom padding).
+- (b) 0:43 Home guide: the "Tap anywhere to go on" chip overlaps the First steps card, and the cat bubble covers Practice now.
+- (c) 0:49 Queued screen after Phrases: a grey circle in the top-left corner and a strip of the previous screen visible along the left edge.
+- (d) 0:50–1:10 First steps guide: the island player is dimmed so far the line is unreadable; a fresh replay shows "Score 100 · kept up with 1 of 1 words" and "Pitch line not available"; the tour still teaches the old dock (Listen, Compare, Shadow buttons) while Practice now runs the Focus ladder with stamps, so the tour does not match the new code.
+- (e) 1:12 Practice start: four different sentences flash on the stage (今から…, 休んで…, 映画館…, 今日は…) before the LISTEN stamp lands.
+- (f) 1:13 the LISTEN stamp shows a second, ghost card outline behind it while it falls.
+- (g) 1:15–1:30 the sentence is shown, then hidden by the stamp, then "Sentence 1 of 8" + 3-2-1, then shown again; then the same sentence runs again as "Sentence 1 of 10" with a second stamp and 3-2-1.
+- (h) a thin red horizontal line crosses the empty stage during the 3-2-1.
+- (i) Flicker (frame by frame at 60 fps): at 0:40.9 (tap +) and 0:43.2 (tap Phrases) the guide's dim layer drops for about 0.1 s before the next screen arrives, so Home flashes fully lit behind a half-faded cat and bubble. The cat itself does not blink; the layer around it does. (c) is the same moment: the grey circle is the Queued screen's "Close" pill with an unreadable label, and the left strip is Home during the slide-in.
+- Sean also wants the whole onboarding redesigned (2026-11-06); a redesign needs mocks and his pick first.
+
 ## Closed
 
 ### ET-8 · bug · P2 · closed

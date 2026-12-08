@@ -352,3 +352,30 @@ def test_a_failed_say_is_not_listed_on_home_but_stays_readable_by_id(pipeline, m
     assert store.get_island(bad["id"])["status"] == "failed"
     listed = islands_r.list_islands(authorization=AUTH, device="", x_shadow_device=dev)
     assert [r["id"] for r in listed] == [ok["id"]]
+
+
+# -- unclear speech: the scores reject before the LLM -------------------------
+
+
+def test_silence_is_not_understood_before_the_llm_and_free(pipeline, monkeypatch):
+    # The research case: VAD heard nothing, whisper still wrote the outro.
+    monkeypatch.setattr(main.transcribe, "transcribe", lambda *a, **k: {
+        "ok": True, "text": "ご視聴ありがとうございました", "language": "ja",
+        "no_speech_prob": 0.86, "avg_logprob": -0.88, "duration_after_vad": 0.0, "duration": 5.0,
+    })
+    monkeypatch.setattr(main.generate, "say_lines",
+                        lambda *a, **k: pytest.fail("the LLM ran on an unclear take"))
+    dev = _device()
+    out = _post(dev)
+    island = store.get_island(out["id"])
+    assert island["status"] == "failed"
+    assert island["error_code"] == "not_understood"
+    assert island["lines"] == []
+    assert store.count_builds_today(dev, "say") == 0
+
+
+def test_empty_vad_transcript_is_not_understood_not_transcribe_empty(pipeline, monkeypatch):
+    monkeypatch.setattr(main.transcribe, "transcribe", lambda *a, **k: {
+        "ok": True, "text": "", "language": "he", "duration_after_vad": 0.0})
+    out = _post(_device())
+    assert store.get_island(out["id"])["error_code"] == "not_understood"

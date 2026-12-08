@@ -88,6 +88,10 @@ def init() -> None:
     backup_before_bl51(DB_PATH, DATA_DIR)
     with connect() as conn:
         conn.executescript(store_schema.SCHEMA)
+        ledger_cols = {row["name"] for row in conn.execute("PRAGMA table_info(energy_ledger)")}
+        if "refund_for" not in ledger_cols:
+            conn.execute("ALTER TABLE energy_ledger ADD COLUMN refund_for INTEGER")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_energy_ledger_refund ON energy_ledger(refund_for)")
         # Databases created before word timings existed lack the column.
         cols = {row["name"] for row in conn.execute("PRAGMA table_info(lines)")}
         if "words" not in cols:
@@ -579,7 +583,7 @@ def list_islands(device: str | None = None) -> list[dict]:
     """`device=None` lists every island regardless of owner, which startup
     healing relies on. A string filters to that device's own islands."""
     query = (
-        "SELECT i.id, i.title, i.status, i.stage, i.complexity, i.language, i.native,"
+        "SELECT i.id, i.title, i.status, i.stage, i.error_code, i.complexity, i.language, i.native,"
         " i.source, i.source_name, i.created_at, i.device, i.media_s, i.build_t0, COUNT(l.idx) AS line_count"
         " FROM islands i LEFT JOIN lines l ON l.island_id = i.id"
     )
@@ -659,12 +663,17 @@ def user_known(principal: str) -> bool:
 # --- end ai-guardrails ---
 
 
-def log_build(device: str, kind: str) -> None:
+def log_build(device: str, kind: str) -> int:
     with connect() as conn:
-        conn.execute(
+        return conn.execute(
             "INSERT INTO builds (device, kind, created_at) VALUES (?, ?, ?)",
             (device, kind, _now()),
-        )
+        ).lastrowid
+
+
+def remove_build(device: str, build_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM builds WHERE device=? AND id=?", (device, build_id))
 
 
 def unlog_build(device: str, kind: str) -> None:

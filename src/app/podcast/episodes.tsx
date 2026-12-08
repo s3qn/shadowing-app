@@ -13,6 +13,7 @@ import { fonts } from '@/constants/fonts';
 import { useDir, useT } from '@/lib/i18n';
 import { Spacing, tide } from '@/constants/theme';
 import * as api from '@/lib/api';
+import { checkEnergy, requestEnergy } from '@/lib/energy';
 
 const SIDE = 16;
 
@@ -66,6 +67,11 @@ export default function PodcastEpisodesScreen() {
   }, [feedUrl, title, t, attempt]);
 
   async function buildFrom(episode: api.PodcastEpisode) {
+    // An episode import is paid: below the price the empty-energy sheet opens before the confirm.
+    if (!(await checkEnergy('import'))) {
+      requestEnergy('import');
+      return;
+    }
     const pick = await confirmSheet({
       title: t('home.episodeConfirmTitle'),
       message: t('home.episodeConfirmBody'),

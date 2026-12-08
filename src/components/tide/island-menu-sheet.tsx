@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
+import { CostTag, useCostLocked } from '@/components/energy-bolt';
 import { BottomSheet } from '@/components/sheet/bottom-sheet';
 import { SheetAction, type SheetIcon } from '@/components/sheet/sheet-rows';
 import { GlassInput } from '@/components/tide/glass-input';
@@ -88,6 +89,7 @@ function IslandMenuSheetBase({
 }: Props) {
   const { t } = useT();
   const dir = useDir();
+  const regenLocked = useCostLocked('regenerate');
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(title);
 
@@ -172,6 +174,8 @@ function IslandMenuSheetBase({
               discColor={verb.tools.c1}
               disabled={busy || offline}
               onPress={onRegenerate}
+              trailing={<CostTag kind="regenerate" place="end" />}
+              locked={regenLocked}
             />
           ) : null}
           <SheetAction

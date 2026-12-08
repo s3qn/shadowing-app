@@ -405,7 +405,7 @@ def _refund(tx: dict, signed_ms: int = 0) -> None:
         why = "unknown" if row is None else "already refunded" if row["refunded_at"] else "stale"
         log.info("iap: refund for %s ignored (%s)", tx.get("transactionId"), why)
         return
-    _, left = store_energy.energy_balances(row["principal"], energy.DAILY_UNITS)
+    _, left = store_energy.energy_balances(row["principal"], energy.DAILY_UNITS, energy.REFILL_UNITS)
     take = min(int(row["granted_units"]), max(0, left))
     if take > 0:
         store_energy.energy_add_grant(

@@ -205,9 +205,9 @@ def test_on_values_in_the_admin_file(tmp_path, value):
 # ---- a failed build gives its slot and energy back ----
 
 def _run_build(device, kind, charge, job):
-    dependencies._take_build_slot(device, kind, charge)
+    slot = dependencies._take_build_slot(device, kind, charge)
     iid = store.create_island("simple", 3, device=device)
-    asyncio.run(dependencies._refunding(job, iid, device, kind, charge)(iid))
+    asyncio.run(dependencies._refunding(job, iid, device, slot)(iid))
     return iid
 
 

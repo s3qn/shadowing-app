@@ -30,6 +30,13 @@ export function headers(): Record<string, string> {
   return h;
 }
 
+let adminDeviceRequired = true;
+
+/** The admin list says whether the server wants a phone key. False skips the key and the proof header. */
+export function setAdminDeviceRequired(required: boolean): void {
+  adminDeviceRequired = required;
+}
+
 /** admin-device-bound: the headers plus this phone's signed proof, the one
  * place the proof is attached. `path` is the route without `/shadow`
  * (`/admin/beta`); `body` is the exact string the request sends ('' for
@@ -37,6 +44,8 @@ export function headers(): Record<string, string> {
  * keychain module) the request goes out unsigned and the server answers
  * 403 `admin_device`. */
 export async function adminHeaders(method: string, path: string, body = ''): Promise<Record<string, string>> {
+  // Dev server with SHADOW_ADMIN_DEVICE_OPTIONAL: no key, no proof.
+  if (!adminDeviceRequired) return headers();
   await loadAdminKey();
   const h = headers();
   const proof = proofFor(method, path, body);

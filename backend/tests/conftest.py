@@ -49,6 +49,12 @@ def _guarded_run(args, *rest, **kwargs):
 
 
 @pytest.fixture(autouse=True)
+def _no_admin_device_flag(monkeypatch):
+    """config's load_dotenv puts the dev flag back at import: no test starts with it."""
+    monkeypatch.delenv("SHADOW_ADMIN_DEVICE_OPTIONAL", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _block_claude_cli(monkeypatch):
     """Every test gets the guard. A test that fakes subprocess.run itself
     replaces the guard for its own duration, which is fine: its fake never
@@ -75,6 +81,7 @@ def _energy_fits_every_route(monkeypatch):
     import energy
 
     monkeypatch.setattr(energy, "DAILY_UNITS", 1000)
+    monkeypatch.setattr(energy, "WELCOME_GRANT", 0)
 
 
 @pytest.fixture(autouse=True)

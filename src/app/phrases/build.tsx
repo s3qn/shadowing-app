@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BuildProgress } from '@/components/build-progress';
 import { useFollowBuild } from '@/hooks/use-follow-build';
 import * as api from '@/lib/api';
+import { openIfNoEnergy, refreshEnergy } from '@/lib/energy';
 import { useT } from '@/lib/i18n';
 import { getGuideStep, setGuideStep } from '@/lib/guide';
 import { setLastLine } from '@/lib/last-line';
@@ -59,7 +60,11 @@ export default function PhrasesBuildScreen() {
           } else follow(id);
         })
         .catch((e) => {
+          if (point || uri) openIfNoEnergy(e, 'create');
           setError(e instanceof Error ? e.message : t('home.phrasesError'));
+        })
+        .finally(() => {
+          if (point) void refreshEnergy();
         });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

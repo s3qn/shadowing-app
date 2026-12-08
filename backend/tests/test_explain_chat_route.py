@@ -58,3 +58,44 @@ def test_explain_chat_corrupt_cache_row_is_overwritten_with_the_fresh_answer(mon
     assert store.get_explain_answer("公園を歩きます。", ["歩きます"], "explain this test route") == (
         '{"summary": "fresh answer"}'
     )
+
+
+def _ask(monkeypatch, question: str, answer: str, native: str = "he") -> tuple[dict, list]:
+    calls = []
+
+    def fake(*a, **k):
+        calls.append(k)
+        return '{"summary": "fresh in ' + k["answer"] + '"}'
+
+    monkeypatch.setattr(main.explain, "chat_answer", fake)
+    body = words_r.ExplainChatBody(
+        sentence_ja="一文だけの実験だよ。", marked=["実験"], question=question,
+        language="ja", native=native, answer=answer,
+    )
+    out = asyncio.run(words_r.explain_chat(body, authorization=AUTH, x_shadow_device="0123456789abcdef"))
+    return out, calls
+
+
+def test_explain_chat_answers_in_the_interface_language_and_caches_per_language(monkeypatch):
+    q = "explain lang route per language"
+    out, calls = _ask(monkeypatch, q, "en")
+    assert out == {"summary": "fresh in en"} and calls[0]["answer"] == "en"
+    # A Hebrew interface never gets the English row, and the other way round.
+    out, calls = _ask(monkeypatch, q, "he")
+    assert out == {"summary": "fresh in he"} and len(calls) == 1
+    out, calls = _ask(monkeypatch, q, "en")
+    assert out == {"summary": "fresh in en"} and calls == []
+
+
+def test_explain_chat_old_client_without_answer_uses_understood_language(monkeypatch):
+    out, calls = _ask(monkeypatch, "explain lang route old client", "", native="he")
+    assert calls[0]["answer"] == "he"
+
+
+def test_explain_chat_ignores_rows_from_the_old_understood_language_key(monkeypatch):
+    # Rows keyed "he:<question>" came from the weak prompt and can hold a
+    # Japanese answer, so they must not be served.
+    q = "explain lang route old key"
+    store.set_explain_answer("一文だけの実験だよ。", ["実験"], f"he:{q}", '{"summary": "実験です"}')
+    out, calls = _ask(monkeypatch, q, "he")
+    assert out == {"summary": "fresh in he"} and len(calls) == 1

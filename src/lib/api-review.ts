@@ -1,9 +1,10 @@
 // Api domain: review. Dev review tour, known lines, feedback, review sessions, the review deck.
 import { Platform } from 'react-native';
-import { File } from 'expo-file-system';
+import { randomUUID } from 'expo-crypto';
+import { File, Paths } from 'expo-file-system';
 
 import { BASE, expoFetch, fetch } from '@/lib/api-http';
-import { headers, json } from '@/lib/api-core';
+import { adminHeaders, headers, json } from '@/lib/api-core';
 import type { IslandSource, Language, NativeLanguage, Word } from '@/lib/api-types';
 import type { Progress } from '@/lib/api-progress';
 import { listIslands } from '@/lib/api-islands';
@@ -330,4 +331,61 @@ export function reviewProjects(cards: ReviewCard[]): ReviewProject[] {
     by.set(c.island_id, p);
   }
   return [...by.values()].sort((a, b) => b.due - a.due || (a.latest < b.latest ? 1 : -1));
+}
+
+// Dev Recordings lab (backend/dev_asr.py): the transcriptions with their unclear-detector signals.
+export type AsrLabel = 'right' | 'wrongly_rejected' | 'wrongly_accepted';
+export type AsrEntry = {
+  id: string;
+  ts: string;
+  path: 'say' | 'island' | 'topic';
+  transcript: string;
+  words: { text: string; p: number | null }[];
+  signals: Record<string, number | string | null>;
+  word_prob_mean: number | null;
+  decision: 'ok' | 'rejected';
+  reason: string | null;
+  lang: string;
+  label: AsrLabel | null;
+};
+
+export async function listAsr(limit = 50): Promise<AsrEntry[]> {
+  const path = '/dev/asr';
+  const res = await fetch(`${BASE}${path}?limit=${limit}`, { headers: await adminHeaders('GET', path) });
+  return (await json<{ items: AsrEntry[] }>(res)).items;
+}
+
+export async function asrAudioSource(id: string) {
+  const path = `/dev/asr/${encodeURIComponent(id)}/audio`;
+  const url = `${BASE}${path}`;
+  const signedHeaders = await adminHeaders('GET', path);
+  // One authenticated GET per play keeps the signed proof out of player range requests.
+  if (Platform.OS === 'web') {
+    const res = await fetch(url, { headers: signedHeaders });
+    if (!res.ok) await json(res);
+    const uri = URL.createObjectURL(await res.blob());
+    return { uri, release: () => URL.revokeObjectURL(uri) };
+  }
+  const file = new File(Paths.cache, `asr-${randomUUID()}.wav`);
+  const release = () => {
+    if (file.exists) file.delete();
+  };
+  try {
+    await File.downloadFileAsync(url, file, { headers: signedHeaders });
+    return { uri: file.uri, release };
+  } catch (e) {
+    release();
+    throw e;
+  }
+}
+
+export async function labelAsr(id: string, label: AsrLabel): Promise<void> {
+  const path = `/dev/asr/${encodeURIComponent(id)}/label`;
+  const body = JSON.stringify({ label });
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { ...(await adminHeaders('POST', path, body)), 'Content-Type': 'application/json' },
+    body,
+  });
+  await json(res);
 }

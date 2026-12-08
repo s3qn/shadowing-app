@@ -1,7 +1,7 @@
 // Api domain: catch. Beta routes, catch-the-word, dev transcript review.
 import { BASE, expoFetch, fetch } from '@/lib/api-http';
 import { adminKeyId, adminPublicKey, deviceLabel, loadAdminKey } from '@/lib/admin-device';
-import { adminHeaders, headers, json, parseDetail } from '@/lib/api-core';
+import { adminHeaders, headers, json, parseDetail, setAdminDeviceRequired } from '@/lib/api-core';
 import type { RubySegment } from '@/lib/api-types';
 
 // --- launch-basics: beta routes ---
@@ -35,14 +35,16 @@ async function refused(res: Response): Promise<AdminRefused> {
 
 /** The admin list, and `device: 'approved'` when the server checked this
  * phone's proof (null for a dev device principal that needs none). */
-export type AdminBetaList = { people: BetaPerson[]; device: 'approved' | null };
+export type AdminBetaList = { people: BetaPerson[]; device: 'approved' | null; deviceRequired: boolean };
 
 /** Admin only: everyone who can be switched on. A 403 throws an `AdminRefused`. */
 export async function adminListBeta(): Promise<AdminBetaList> {
   const res = await fetch(`${BASE}/admin/beta`, { headers: await adminHeaders('GET', '/admin/beta') });
   if (res.status === 403) throw await refused(res);
-  const out = await json<{ people: BetaPerson[]; device?: string | null }>(res);
-  return { people: out.people, device: out.device === 'approved' ? 'approved' : null };
+  const out = await json<{ people: BetaPerson[]; device?: string | null; device_required?: boolean }>(res);
+  const deviceRequired = out.device_required !== false;
+  setAdminDeviceRequired(deviceRequired);
+  return { people: out.people, device: out.device === 'approved' ? 'approved' : null, deviceRequired };
 }
 
 /** Admin only: switch the beta features on or off for one owner. A 403 throws an `AdminRefused`. */

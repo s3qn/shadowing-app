@@ -41,6 +41,13 @@ def _require_admin_listed(principal: str) -> None:
         raise HTTPException(403, {"code": "not_admin"})
 
 
+def device_optional() -> bool:
+    """Dev only: SHADOW_ADMIN_DEVICE_OPTIONAL=1 lets a listed admin in without
+    a phone key, for a dev client that cannot hold one. Ignored when
+    SHADOW_ENV is prod. Read per call so a test can set it."""
+    return os.getenv("SHADOW_ADMIN_DEVICE_OPTIONAL") == "1" and os.getenv("SHADOW_ENV", "dev") != "prod"
+
+
 def _require_admin(principal: str, admin_key: str = "") -> None:
     """Listed, and for a signed-in user also holding an approved phone key.
     DeviceGuard sets `admin_key` from a valid X-Shadow-Proof and drops any
@@ -51,7 +58,7 @@ def _require_admin(principal: str, admin_key: str = "") -> None:
     _require_admin_listed(principal)
     if not isinstance(admin_key, str):
         admin_key = ""
-    if accounts.is_user(principal) and not admin_key:
+    if accounts.is_user(principal) and not admin_key and not device_optional():
         raise HTTPException(403, {"code": "admin_device"})
 
 

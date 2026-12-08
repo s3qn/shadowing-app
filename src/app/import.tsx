@@ -6,8 +6,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CatConstellation } from '@/components/cat-constellation';
-import { EnergyChip } from '@/components/energy-bolt';
-import { gateEnergy, priceOf, useEnergy } from '@/lib/energy';
+import { CostTag, useCostLocked } from '@/components/energy-bolt';
+import { gateEnergy } from '@/lib/energy';
 import { PrimaryAction } from '@/components/prism/actions';
 import { GlassCard } from '@/components/glass-card';
 import { ScreenTitle } from '@/components/screen-title';
@@ -33,7 +33,7 @@ function stem(name: string): string {
 
 export default function ImportScreen() {
   const { t } = useT();
-  const energy = useEnergy();
+  const locked = useCostLocked('import');
   const dir = useDir();
   const router = useRouter();
 
@@ -141,7 +141,8 @@ export default function ImportScreen() {
             <PrimaryAction
               label={t('import.build')}
               disabled={!audio}
-              trailing={<EnergyChip energy={energy} cost={priceOf(energy, 'import')} />}
+              trailing={<CostTag kind="import" place="end" />}
+              locked={locked}
               onPress={() => gateEnergy('import', build)}
               containerStyle={styles.primary}
             />

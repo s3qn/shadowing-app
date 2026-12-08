@@ -17,6 +17,7 @@ import { fallbackPrice, PACKS, type Pack } from '@/constants/iap';
 import { type Energy, verifyIapPurchase } from '@/lib/api';
 import { ApiError } from '@/lib/api-core';
 import { applyServerEnergy, devAdjustGranted } from '@/lib/energy';
+import { afterSheets } from '@/lib/sheet-stack';
 
 type Purchase = { productId: string; purchaseState: 'pending' | 'purchased' | 'unknown'; purchaseToken?: string | null };
 type Product = { id: string; displayPrice: string };
@@ -96,6 +97,12 @@ function subscribeReady(l: () => void): () => void {
 /** `iapReady()` as React state: the Support rows show only once StoreKit has the products. */
 export function useIapReady(): boolean {
   return useSyncExternalStore(subscribeReady, iapReady, iapReady);
+}
+
+/** Whether the Support entry rows show: the store is ready, or any dev build (so the rows can be tested before the Paid Apps agreement is active). Release builds keep the `useIapReady()` gate. */
+export function useSupportEntryVisible(): boolean {
+  const ready = useIapReady();
+  return __DEV__ || ready;
 }
 
 export function subscribeIap(l: (e: IapEvent) => void): () => void {
@@ -235,9 +242,12 @@ export async function restorePacks(): Promise<Grant> {
 let sheetOpen = false;
 const sheetListeners = new Set<() => void>();
 
+/** Opens support sheet F once every other sheet has left (`afterSheets`). */
 export function openSupportSheet(): void {
-  sheetOpen = true;
-  sheetListeners.forEach((l) => l());
+  afterSheets(() => {
+    sheetOpen = true;
+    sheetListeners.forEach((l) => l());
+  });
 }
 
 export function closeSupportSheet(): void {

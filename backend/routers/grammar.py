@@ -73,7 +73,7 @@ async def import_grammar(
                 and existing["source_name"] == row["id"]):
             return {"id": existing["id"], "status": existing["status"]}
 
-    dependencies._take_build_slot(device, "create", "create")
+    slot = dependencies._take_build_slot(device, "create", "create")
     island_id = store.create_island(
         "simple", speaker, register, "ja", native=native, source="grammar",
         source_name=row["id"], device=device,
@@ -86,5 +86,5 @@ async def import_grammar(
             log.exception("island %s failed", island_id)
             store.set_failed(island_id, str(exc))
 
-    background.add_task(dependencies._refunding(run, island_id, device, "create", "create"))
+    background.add_task(dependencies._refunding(run, island_id, device, slot))
     return {"id": island_id, "status": "pending"}

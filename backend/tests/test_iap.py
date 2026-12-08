@@ -128,7 +128,7 @@ def _join_push():
 
 
 def _spend_from_grant(dev: str, units: int) -> None:
-    code, _, _ = store_energy.energy_spend(dev, "create", units, 0, 10**9, 10**9)
+    code, _, _, _ = store_energy.energy_spend(dev, "create", units, 0, 10**9, 10**9)
     assert code == "ok"
 
 

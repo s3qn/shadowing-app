@@ -26,8 +26,12 @@ def list_islands(authorization: str | None = Header(None), device: str = "",
     dev = dependencies._require_device(x_shadow_device, device)
     # A say that failed (unclear, empty, no audio) already told the person on
     # the record screen, which reads it by id. It never gets a Home row.
+    # A failed build with no lines for want of understanding is a dead card:
+    # the island screen and the record screen already told the person.
+    dead = {"not_understood", "no_lines", "transcribe_empty"}
     rows = [r for r in store.list_islands(dev)
-            if not (r["source_name"] == "say" and r["status"] == "failed")]
+            if not (r["source_name"] == "say" and r["status"] == "failed")
+            and not (r["status"] == "failed" and not r["line_count"] and r["error_code"] in dead)]
     for row in rows:
         row["eta_s"] = build._eta_s(row)
         row["has_audio"] = store.line_audio_path(row["id"], 0).exists()

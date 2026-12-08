@@ -1,6 +1,7 @@
-"""bl52-energy: a daily energy meter per device, spent by the three routes
+"""bl52-energy: a free energy balance per device that gains 25 each UTC midnight
+and caps at 50 (one free island every two days), spent by the three routes
 that make a new island from scratch, with a global daily stop and owner
-grants. Sean: "one island a day, which is 5 a day".
+grants.
 
 Everything is behind SHADOW_ENERGY, on by default (SHADOW_ENERGY=0 turns it
 off). With it off `charge` is a no-op, `status` is never called by a route, and
@@ -10,7 +11,7 @@ PRICES is the only price table and holds only the paid kinds, so a stray
 charge of a free kind is a loud KeyError in tests instead of a silent spend.
 One unit is at most about $0.001 on the cheapest mix, so while the backend
 runs on the claude CLI and local whisper the global stop counts calls, never
-dollars: 3000 a day is at most about 600 creates or 1000 regenerates.
+dollars: 30000 a day is at most about 600 creates or 1000 regenerates.
 Module-level constants so tests monkeypatch them without touching the
 environment.
 """
@@ -28,20 +29,26 @@ import suggest
 log = logging.getLogger("shadow.energy")
 
 ON = os.getenv("SHADOW_ENERGY", "1") != "0"
-DAILY_UNITS = int(os.getenv("SHADOW_DAILY_UNITS", "5"))
-GLOBAL_DAILY_UNITS = int(os.getenv("SHADOW_GLOBAL_DAILY_UNITS", "3000"))
+# DAILY_UNITS is the cap of the free balance; REFILL_UNITS is added each UTC
+# midnight. New devices start at the cap, so the first island is free.
+DAILY_UNITS = int(os.getenv("SHADOW_DAILY_UNITS", "100"))
+REFILL_UNITS = int(os.getenv("SHADOW_REFILL_UNITS", "25"))
+# One-time gift into the granted bucket (never capped, never expires), paid
+# once per principal on the first status or charge.
+WELCOME_GRANT = int(os.getenv("SHADOW_WELCOME_GRANT", "50"))
+GLOBAL_DAILY_UNITS = int(os.getenv("SHADOW_GLOBAL_DAILY_UNITS", "30000"))
 WARN_FRACTION = float(os.getenv("SHADOW_ENERGY_WARN", "0.8"))
 GRANT_MAX = 1000
 
 # Only a new island costs energy. Explain, phrases, say, word audio, re-voice,
 # picks, catch meanings, takes, playback, review and practice cost nothing and
 # stay under the hidden daily caps (dependencies.DAILY_CAPS, config.DAILY_SAYS).
-# Imports (file, podcast, YouTube) are a flat 10, whatever their length: one
+# Imports (file, podcast, YouTube) are a flat 100, whatever their length: one
 # number to change if Sean wants it per minute.
 PRICES = {
-    "create": 5,
-    "regenerate": 3,
-    "import": 10,
+    "create": 50,
+    "regenerate": 30,
+    "import": 100,
 }
 
 # Kinds that used to cost energy and are free now. Builds up to 24 gate the
@@ -63,7 +70,12 @@ def refill_at(now: datetime | None = None) -> str:
 
 def _balances(device: str) -> tuple[int, int]:
     """(daily_left, granted_left); see store_energy.energy_balances."""
-    return store_energy.energy_balances(device, DAILY_UNITS)
+    return store_energy.energy_balances(device, DAILY_UNITS, REFILL_UNITS)
+
+
+def _welcome(device: str) -> None:
+    if WELCOME_GRANT > 0:
+        store_energy.energy_welcome(device, WELCOME_GRANT)
 
 
 def status(device: str, owner: bool) -> dict:
@@ -73,12 +85,14 @@ def status(device: str, owner: bool) -> dict:
     if owner:
         daily_left, granted_left = DAILY_UNITS, 0
     else:
+        _welcome(device)
         daily_left, granted_left = _balances(device)
     last = store_energy.energy_last_grant(device)
     by_kind = store_energy.energy_spent_today_by_kind(device)
     return {
         "on": True,
         "daily_max": DAILY_UNITS,
+        "refill_amount": REFILL_UNITS,
         "daily_left": daily_left,
         "granted_left": granted_left,
         "refill_at": refill_at(),
@@ -96,7 +110,7 @@ def _relay_warning(text: str) -> None:
     suggest._relay_to_discord(text, prefix="")
 
 
-def charge(device: str, kind: str, owner: bool) -> None:
+def charge(device: str, kind: str, owner: bool) -> int | None:
     """Spends PRICES[kind] for the device, or raises 429 before any write.
     Callers run it after their own cap check and before the build-slot
     write, so a refused charge never burns a slot and a cap 429 never burns
@@ -104,11 +118,12 @@ def charge(device: str, kind: str, owner: bool) -> None:
     ledger."""
     global _warn_thread
     if not ON or owner:
-        return
+        return None
     units = PRICES[kind]
-    code, after, warn = store_energy.energy_spend(
+    _welcome(device)
+    code, after, warn, charge_id = store_energy.energy_spend(
         device, kind, units, DAILY_UNITS, GLOBAL_DAILY_UNITS,
-        GLOBAL_DAILY_UNITS * WARN_FRACTION,
+        GLOBAL_DAILY_UNITS * WARN_FRACTION, REFILL_UNITS,
     )
     if code == "no_energy":
         raise HTTPException(
@@ -125,18 +140,14 @@ def charge(device: str, kind: str, owner: bool) -> None:
         _warn_thread = threading.Thread(target=_relay_warning, args=(text,), daemon=True)
         _warn_thread.start()
 
+    return charge_id
 
-def refund(device: str, kind: str, owner: bool) -> bool:
-    """Gives back the device's last charge of `kind`, for a call whose AI
-    step failed and left nothing cached, so a retap is not charged twice.
-    A negative ledger row with the same kind and split, so the daily, grant
-    and global totals all net out. No-op where `charge` was one. True when
-    a charge was given back."""
-    if not ON or owner:
+
+def refund(device: str, charge_id: int | None) -> bool:
+    """Give back the exact charge when a build fails before it makes any lines."""
+    if charge_id is None or not store_energy.energy_refund(device, charge_id, DAILY_UNITS, REFILL_UNITS):
         return False
-    if not store_energy.energy_refund(device, kind):
-        return False
-    log.info("energy: refunded %s to %s", kind, device)
+    log.info("energy: refunded charge %s to %s", charge_id, device)
     return True
 
 

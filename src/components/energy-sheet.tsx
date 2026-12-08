@@ -21,7 +21,7 @@ import { fonts } from '@/constants/fonts';
 import type { Energy } from '@/lib/api';
 import { priceOf, untilRefill, useMinute, type EnergyKind } from '@/lib/energy';
 import { useDir, useT } from '@/lib/i18n';
-import { openSupportSheet, useIapReady } from '@/lib/iap';
+import { openSupportSheet, useSupportEntryVisible } from '@/lib/iap';
 
 const KINDS: EnergyKind[] = ['create', 'regenerate', 'import'];
 const KIND_COLOUR: Record<EnergyKind, string> = { create: '#7CC8FF', regenerate: '#A58BFF', import: '#FFC857' };
@@ -46,7 +46,7 @@ type Props = {
 export function EnergySheet({ open, onClose, energy, onSupport = openSupportSheet }: Props) {
   const { t } = useT();
   // support-packs: the Support row shows only once StoreKit has the products (never on web, Expo Go or Android).
-  const iapReady = useIapReady();
+  const iapReady = useSupportEntryVisible();
   // The Support row closes this sheet first and opens the next one in `onDismissed`:
   // a Modal opened over a closing Modal never shows on iOS (streak-sheet.tsx).
   const toSupport = useRef(false);
@@ -170,11 +170,15 @@ function EnergyBody({ open, energy, now, showSupport, onSupport }: BodyProps) {
   return (
     <View style={styles.body}>
       <Animated.View style={[styles.lead, r0]}>
-        <EnergyMeter variant="sheet" left={left} max={energy.daily_max} />
+        <EnergyMeter variant="sheet" left={left} free={energy.daily_left} max={energy.daily_max} />
       </Animated.View>
       <Animated.View style={[styles.refill, dir.row, r1]}>
         <View style={styles.dot} />
-        <Text style={[styles.refillText, dir.text]}>{t('energy.sheet.refill', { time: untilRefill(energy.refill_at, now) })}</Text>
+        <View style={styles.refillCol}>
+          <Text style={[styles.refillText, dir.text]}>{t('energy.sheet.refill', { time: untilRefill(energy.refill_at, now, t) })}</Text>
+          <Text style={[styles.refillText, dir.text]}>{t('energy.sheet.freeLine', { n: energy.daily_left, max: energy.daily_max, r: energy.refill_amount ?? 0 })}</Text>
+          {energy.granted_left > 0 ? <Text style={[styles.refillText, dir.text]}>{t('energy.sheet.bonus', { n: energy.granted_left })}</Text> : null}
+        </View>
       </Animated.View>
       <Animated.View style={r2}>
         <Text style={[styles.sec, dir.text]}>{t('energy.sheet.costs')}</Text>
@@ -234,6 +238,7 @@ const styles = StyleSheet.create({
   lead: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.05)' },
   refill: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 10, marginHorizontal: 2 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7CC8FF' },
+  refillCol: { flexShrink: 1, gap: 2 },
   refillText: { fontFamily: fonts.ui, fontSize: 14, color: '#CFD8DE', flexShrink: 1 },
   sec: { fontFamily: fonts.ui, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.72, color: '#8FA0AB', marginTop: 12, marginBottom: 6, marginHorizontal: 2 },
   secRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },

@@ -71,7 +71,7 @@ def test_create_island_rejects_a_voicevox_voice_for_spanish():
 # ---------------------------------------------------------------------------
 
 def _fake_transcribe(audio_path, language=None, word_timestamps=False, vad=False):
-    if word_timestamps:
+    if word_timestamps and not vad:
         return {
             "ok": True, "text": "", "language": "", "segments": [],
             "words": [
@@ -132,8 +132,7 @@ def test_build_island_marks_failed_when_generation_returns_no_lines(monkeypatch,
 
     island = store.get_island(island_id)
     assert island["status"] == "failed"
-    assert island["error"] == "No lines could be generated."
-    assert island["error_code"] == "no_lines"
+    assert island["error_code"] == "generation_failed"
 
 
 # ---------------------------------------------------------------------------

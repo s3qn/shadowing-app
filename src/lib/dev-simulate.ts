@@ -402,18 +402,18 @@ const SIMULATIONS: Record<string, () => Promise<void> | void> = {
   'home-due-many': () => {
     homeSim = 'due99';
   },
-  // --- energy meter --- 5 a day: full 5, low 2, empty 0; the motions take their second step 1.5 s later.
-  'energy-full': () => setDevEnergy(5),
-  'energy-low': () => setDevEnergy(2),
+  // --- energy meter --- 50 cap: full 50, low 25, empty 0; the motions take their second step 1.5 s later.
+  'energy-full': () => setDevEnergy(50),
+  'energy-low': () => setDevEnergy(25),
   'energy-empty': () => setDevEnergy(0),
   // The V7 drain without a build, the refill, and a 300 pack after an empty day.
   'energy-spend': () => {
-    setDevEnergy(5);
+    setDevEnergy(50);
     setDevEnergyLater(0, 0, 1500);
   },
   'energy-refill': () => {
     setDevEnergy(0);
-    setDevEnergyLater(5, 0, 1500);
+    setDevEnergyLater(50, 0, 1500);
   },
   'energy-purchase': () => {
     setDevEnergy(0);

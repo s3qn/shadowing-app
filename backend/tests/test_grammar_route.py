@@ -9,6 +9,7 @@ from fastapi import BackgroundTasks, HTTPException, UploadFile
 
 import grammar
 import main
+import energy
 from tts_registry import Render
 from routers import grammar as grammar_r
 from routers import create as create_r
@@ -105,7 +106,9 @@ def test_points_by_id_reads_one_point(fakes):
     assert grammar_r.grammar_points("", "", AUTH, dev, point="nope")["points"] == []
 
 
-def test_import_builds_grammar_island_and_repeat_returns_same(fakes):
+def test_import_builds_grammar_island_and_repeat_returns_same(fakes, monkeypatch):
+    monkeypatch.setattr(energy, "ON", True)
+    monkeypatch.setattr(energy, "DAILY_UNITS", energy.PRICES["create"])
     dev = _device()
     out = _import(dev)
     island = store.get_island(out["id"])
@@ -113,6 +116,8 @@ def test_import_builds_grammar_island_and_repeat_returns_same(fakes):
     assert (island["source"], island["source_name"]) == ("grammar", "ながら")
     assert island["title"] == "AながらB · while doing"
     assert [ln["span"] for ln in island["lines"]] == ["ながら", ""]
+    meter = energy.status(dev, False)
+    assert meter["daily_left"] == meter["granted_left"] == 0
     assert _import(dev)["id"] == out["id"]
     assert store.count_builds_today(dev, "create") == 1
 

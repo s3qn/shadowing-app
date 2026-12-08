@@ -59,7 +59,8 @@ async def admin_beta_list(
     access._require_admin(device, x_shadow_admin_key)
     people = await asyncio.to_thread(access._beta_people, device)
     # admin-device-bound: "approved" only when DeviceGuard checked this phone's proof.
-    return {"people": people, "device": "approved" if x_shadow_admin_key else None}
+    return {"people": people, "device": "approved" if x_shadow_admin_key else None,
+            "device_required": not access.device_optional()}
 
 
 @router.put("/shadow/admin/beta")

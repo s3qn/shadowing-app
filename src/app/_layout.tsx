@@ -296,6 +296,7 @@ export default function RootLayout() {
         {/* Dev-only screen, excluded from the app-language inventory. */}
         <Stack.Screen name="prism-lab" options={{ title: t('title.prismLab') }} />
         <Stack.Screen name="cat-lab" options={{ title: t('title.catLab') }} />
+        <Stack.Screen name="recordings-lab" options={{ title: 'Recordings lab' }} />
         {/* beta-gate: every screen that is not shadowing. With the flag off a deep link, an old resume or a stale push lands on Home. */}
         <Stack.Protected guard={beta.beta}>
           <Stack.Screen

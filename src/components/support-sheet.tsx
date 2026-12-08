@@ -31,6 +31,7 @@ import { ShimmerText } from '@/components/shimmer-text';
 import { fonts } from '@/constants/fonts';
 import { PACKS, type Pack } from '@/constants/iap';
 import { tide, verb } from '@/constants/theme';
+import { priceOf, useEnergy } from '@/lib/energy';
 import { hapticNotify } from '@/lib/haptics';
 import { useDir, useT } from '@/lib/i18n';
 import {
@@ -231,6 +232,7 @@ export function SupportSheet({ open, onClose }: { open: boolean; onClose: () => 
   };
 
   const fmt = new Intl.NumberFormat(locale);
+  const createPrice = priceOf(useEnergy(), 'create');
   const shown: Status = status ?? (ready ? null : { key: 'support.unavailable', error: true });
   const restoreLabel =
     restore === 'busy'
@@ -249,7 +251,7 @@ export function SupportSheet({ open, onClose }: { open: boolean; onClose: () => 
         <View style={styles.pills}>
           {PACKS.map((pack, i) => {
             const price = packPrice(pack);
-            const pack_ = t('support.pack', { n: fmt.format(pack.amount) });
+            const pack_ = t('support.packIslands', { n: fmt.format(pack.amount), islands: Math.floor(pack.amount / createPrice), count: Math.floor(pack.amount / createPrice) });
             return (
               <PackPill
                 key={pack.id}

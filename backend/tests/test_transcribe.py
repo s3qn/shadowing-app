@@ -128,7 +128,9 @@ def test_run_that_hears_nothing_is_ok_with_empty_words(monkeypatch, audio_path):
 
     monkeypatch.setattr(transcribe, "_get_model", lambda: _SilentModel())
     result = transcribe.transcribe(audio_path, language="ja", word_timestamps=True, vad=True)
-    assert result == {"ok": True, "text": "", "language": "ja", "segments": [], "words": []}
+    assert result == {"ok": True, "text": "", "language": "ja", "segments": [], "words": [], "no_speech_prob": 0.0, "avg_logprob": 0.0,
+                      "compression_ratio": 0.0, "word_probs": [], "language_probability": None,
+                      "duration": None, "duration_after_vad": None}
 
 
 def test_whisper_crash_is_not_ok_and_does_not_raise(monkeypatch, audio_path):

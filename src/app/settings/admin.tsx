@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryAction } from '@/components/prism/actions';
@@ -23,7 +24,7 @@ type Load =
   | { kind: 'device'; status: AdminDeviceSim; keyId: string }
   // `approved`: the server checked this phone's proof on the list call.
   // support-packs: `purchases` null means its load failed (the card reads "Could not load").
-  | { kind: 'ready'; people: api.BetaPerson[]; approved: boolean; purchases: api.AdminPurchases | null };
+  | { kind: 'ready'; people: api.BetaPerson[]; approved: boolean; deviceRequired: boolean; purchases: api.AdminPurchases | null };
 
 const DEVICE_NOTE = {
   pending: 'admin.devicePending',
@@ -52,7 +53,7 @@ async function fetchLoad(): Promise<Load> {
   try {
     const list = await api.adminListBeta();
     const purchases = await api.adminPurchases().catch(() => null);
-    return { kind: 'ready', people: list.people, approved: list.device === 'approved', purchases };
+    return { kind: 'ready', people: list.people, approved: list.device === 'approved', deviceRequired: list.deviceRequired, purchases };
   } catch (e: unknown) {
     const refusal = e as { status?: number; code?: string };
     if (refusal.status !== 403) return { kind: 'failed' };
@@ -70,6 +71,7 @@ const APPROVE_ERROR = { wrong: 'admin.passcodeWrong', later: 'admin.passcodeLate
 export default function AdminScreen() {
   const { t } = useT();
   const features = useBetaFeatures();
+  const router = useRouter();
   const exit = useExitScreen('/(tabs)');
   const [load, setLoad] = useState<Load>(() => {
     if (betaDenied()) return { kind: 'denied' };
@@ -180,7 +182,7 @@ export default function AdminScreen() {
   const name = (p: api.BetaPerson) => (p.handle ? `@${p.handle}` : t('admin.device', { id: p.owner.slice(0, 4) }));
   // admin-device-bound: the row shows only when the server says it checked this phone's proof
   // (a dev device principal needs none and gets no row).
-  const keyId = load.approved ? adminKeyId() : '';
+  const keyId = load.approved && load.deviceRequired ? adminKeyId() : '';
   // support-packs: the Purchases card. Every value reads "Could not load" when its request failed.
   const buys = load.purchases;
   const count = (n: number | undefined) => (n === undefined ? t('support.adminFailed') : String(n));
@@ -192,6 +194,12 @@ export default function AdminScreen() {
     <SafeAreaView style={styles.fill} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {/* Dev-only, English only: the transcription lab. */}
+        {__DEV__ ? (
+          <SettingsSection title="Dev">
+            <SettingsRow label="Recordings lab" last icon={{ ios: 'waveform', android: 'graphic_eq' }} onPress={() => router.push('/recordings-lab')} />
+          </SettingsSection>
+        ) : null}
         {mine ? (
           <SettingsSection title={t('admin.row')} footnote={t('admin.meFoot')}>
             <SettingsRow label={t('admin.me')} last switchValue={mineOn} onSwitchChange={(v) => toggle(mine.owner, v, true)} />

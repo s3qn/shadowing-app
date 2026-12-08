@@ -55,7 +55,7 @@ async def create_island(
     if len(raw) > config.MAX_UPLOAD_BYTES:
         raise HTTPException(413, {"code": "recording_too_large"})
 
-    dependencies._take_build_slot(device, "create", "create")
+    slot = dependencies._take_build_slot(device, "create", "create")
     island_id = store.create_island(
         complexity, speaker, register, language, native=native, device=device,
         **({"source": "phrases", "source_name": "voice-topic"} if topic else {}),
@@ -69,12 +69,12 @@ async def create_island(
     if not media_io._to_wav(src, wav):
         shutil.rmtree(tmp_dir, ignore_errors=True)
         store.set_failed(island_id, "That audio file could not be decoded.", "audio_undecodable")
-        dependencies._refund_build_slot(device, "create", "create")
+        dependencies._refund_build_slot(device, slot)
         raise HTTPException(400, {"code": "audio_undecodable"})
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
     background.add_task(
-        dependencies._refunding(build._build_island, island_id, device, "create", "create"), island_id, wav, complexity, speaker, count, register, language, native,
+        dependencies._refunding(build._build_island, island_id, device, slot), island_id, wav, complexity, speaker, count, register, language, native,
         bool(topic),
     )
     return {"id": island_id, "status": "pending"}
@@ -129,7 +129,7 @@ async def create_import_island(
 
     island_title = title.strip() or Path(audio.filename or "import").stem
     try:
-        dependencies._take_build_slot(device, "create", "import")
+        slot = dependencies._take_build_slot(device, "create", "import")
     except HTTPException:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         raise
@@ -139,7 +139,7 @@ async def create_import_island(
     )
     store.start_build(island_id)
     background.add_task(
-        dependencies._refunding(build._build_import, island_id, device, "create", "import"), island_id, media, srt_text, island_title, float(start_min) * 60.0,
+        dependencies._refunding(build._build_import, island_id, device, slot), island_id, media, srt_text, island_title, float(start_min) * 60.0,
         tmp_dir, language, native,
     )
     return {"id": island_id, "status": "pending"}
@@ -170,7 +170,7 @@ async def regenerate(
     if not wav.exists():
         raise HTTPException(409, "the original recording is gone")
 
-    dependencies._take_build_slot(device, "rework", "regenerate")
+    slot = dependencies._take_build_slot(device, "rework", "regenerate")
     store.clear_lines(island_id)
     with store.connect() as conn:
         conn.execute(
@@ -179,7 +179,7 @@ async def regenerate(
             (complexity, island_id),
         )
     background.add_task(
-        dependencies._refunding(build._build_island, island_id, device, "rework", "regenerate"),
+        dependencies._refunding(build._build_island, island_id, device, slot),
         island_id, wav, complexity, island["speaker"], count,
         island.get("register", "polite"), island.get("language", "ja"), island.get("native", "en"),
         transcript=island.get("transcript") or "",
@@ -256,7 +256,7 @@ async def create_say(
         raise HTTPException(413, {"code": "recording_too_large"})
     transcript = dev_transcript.strip() if dev_review.enabled() else ""
 
-    dependencies._take_say_slot(device)
+    slot = dependencies._take_say_slot(device)
     island_id = store.create_island(
         "simple", speaker, register, language, native=native, device=device,
         source="voice", source_name="say",
@@ -270,12 +270,12 @@ async def create_say(
     if not media_io._to_wav(src, wav):
         shutil.rmtree(tmp_dir, ignore_errors=True)
         store.set_failed(island_id, "That audio file could not be decoded.", "audio_undecodable")
-        dependencies._refund_build_slot(device, "say", "")
+        dependencies._refund_build_slot(device, slot)
         raise HTTPException(400, {"code": "audio_undecodable"})
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
     background.add_task(
-        dependencies._refunding(build._build_say, island_id, device, "say", ""),
+        dependencies._refunding(build._build_say, island_id, device, slot),
         island_id, wav, speaker, register, language, native, transcript,
     )
     return {"id": island_id, "status": "pending"}

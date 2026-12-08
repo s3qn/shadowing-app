@@ -5,8 +5,13 @@
  * after the request puts the server's number back.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { getEnergy, type Energy } from '@/lib/api';
+import { ApiError } from '@/lib/api-core';
+import { ltr } from '@/lib/bidi';
+import type { TFn } from '@/lib/i18n';
+import { afterSheets } from '@/lib/sheet-stack';
 
 const DAY_MS = 86_400_000;
 
@@ -14,15 +19,16 @@ const DAY_MS = 86_400_000;
 export type EnergyKind = 'create' | 'import' | 'regenerate';
 export type EnergyLevel = 'full' | 'low' | 'empty';
 
-/** Some left but less than one island (5): the meter turns amber. */
-export const ENERGY_LOW = 4;
-const DEV_MAX = 5;
-const FALLBACK_PRICES: Record<string, number> = { create: 5, import: 10, regenerate: 3 };
+const DEV_MAX = 100;
+/** Used until the server's status arrives (and by builds that predate the economy). */
+const FALLBACK_PRICES: Record<string, number> = { create: 50, import: 100, regenerate: 30 };
 
 let server: Energy | null = null;
 let dev: { daily: number; granted: number } | null = null;
 let devTimer: ReturnType<typeof setTimeout> | null = null;
 let snap: Energy | null = null;
+let refillTimer: ReturnType<typeof setTimeout> | null = null;
+let refillRefresh: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 /** The next 00:00 UTC as an ISO string, the shape the server's `refill_at` has. */
@@ -36,6 +42,7 @@ function rebuild(): void {
     snap = {
       on: true,
       daily_max: DEV_MAX,
+      refill_amount: 25,
       daily_left: dev.daily,
       granted_left: dev.granted,
       refill_at: nextUtcMidnight(),
@@ -49,8 +56,37 @@ function rebuild(): void {
   } else {
     snap = server;
   }
+  scheduleRefill();
   listeners.forEach((l) => l());
 }
+
+function expiredEnergy(): boolean {
+  return dev === null && !!server?.on && Date.parse(server.refill_at) <= Date.now();
+}
+
+function scheduleRefill(): void {
+  if (refillTimer !== null) clearTimeout(refillTimer);
+  refillTimer = null;
+  if (dev !== null || !server?.on) return;
+  const delay = Date.parse(server.refill_at) - Date.now();
+  if (!Number.isFinite(delay)) return;
+  // Retry after a minute if the device is offline or its clock is ahead.
+  refillTimer = setTimeout(() => void refreshAtRefill(), delay > 0 ? delay : 60_000);
+}
+
+function refreshAtRefill(): Promise<void> {
+  if (refillRefresh === null) {
+    refillRefresh = refreshEnergy().finally(() => {
+      refillRefresh = null;
+      scheduleRefill();
+    });
+  }
+  return refillRefresh;
+}
+
+AppState.addEventListener('change', (state) => {
+  if (state === 'active' && (snap || listeners.size)) void refreshAtRefill();
+});
 
 export async function refreshEnergy(): Promise<void> {
   if (dev !== null) return;
@@ -86,19 +122,19 @@ export function priceOf(e: Energy | null, kind: EnergyKind): number {
   return e?.prices?.[kind] ?? FALLBACK_PRICES[kind];
 }
 
-export function energyLevel(left: number): EnergyLevel {
-  return left <= 0 ? 'empty' : left <= ENERGY_LOW ? 'low' : 'full';
+/** Amber means some left but less than one island: the server's create price, not a constant. */
+export function energyLow(e: Energy | null): number {
+  return priceOf(e, 'create');
+}
+
+export function energyLevel(left: number, e: Energy | null): EnergyLevel {
+  return left <= 0 ? 'empty' : left < energyLow(e) ? 'low' : 'full';
 }
 
 /** Whether an AI action of this kind can run. Metering off or the owner always can. */
 export function canAfford(e: Energy | null, kind: EnergyKind): boolean {
   if (!e || !e.on || e.owner) return true;
   return e.daily_left + e.granted_left >= priceOf(e, kind);
-}
-
-/** The meter as it stands, for code outside React (the regenerate gate in a hook's plain function). */
-export function energyNow(): Energy | null {
-  return snap;
 }
 
 /** Hours and minutes until `refillAt`, and `waited`, the share of the day
@@ -110,10 +146,11 @@ export function refillCountdown(refillAt: string | undefined, now: number): { h:
   return { h: Math.floor(mins / 60), m: mins % 60, waited: Math.min(1, Math.max(0, 1 - (at - now) / DAY_MS)) };
 }
 
-/** "6h 12m" (or "12m") until `refillAt`. */
-export function untilRefill(refillAt: string | undefined, now: number): string {
+/** "6h 12m" (or "12m") until `refillAt`, units from the locale, isolated left to right so RTL keeps the order. */
+export function untilRefill(refillAt: string | undefined, now: number, t: TFn): string {
   const { h, m } = refillCountdown(refillAt, now);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  const mm = `${m} ${t('energy.unit.m')}`;
+  return ltr(h > 0 ? `${h} ${t('energy.unit.h')} ${mm}` : mm);
 }
 
 /** The current minute (ms / 60 000), re-read once a minute while `on`; a change of `on` re-reads it at once. */
@@ -138,9 +175,13 @@ let noEnergy: NoEnergyRequest | null = null;
 let noEnergySeq = 0;
 const noEnergyListeners = new Set<() => void>();
 
+/** Asks for the empty-energy sheet. It opens once every other sheet has left
+ * (a tap in the add sheet closes that sheet first), never over a dismissing Modal. */
 export function requestEnergy(kind: EnergyKind): void {
-  noEnergy = { kind, seq: ++noEnergySeq };
-  noEnergyListeners.forEach((l) => l());
+  afterSheets(() => {
+    noEnergy = { kind, seq: ++noEnergySeq };
+    noEnergyListeners.forEach((l) => l());
+  });
 }
 
 /** The host calls this once its sheet has left the screen. */
@@ -160,10 +201,25 @@ export function useNoEnergy(): NoEnergyRequest | null {
   );
 }
 
-/** A paid button's tap: run the action when it is affordable, else open the empty-energy sheet. */
-export function gateEnergy(kind: EnergyKind, run: () => void): void {
-  if (canAfford(snap, kind)) run();
+/** Refresh a stale or insufficient balance before blocking a paid action. */
+export async function checkEnergy(kind: EnergyKind): Promise<boolean> {
+  if (dev === null && (expiredEnergy() || !canAfford(snap, kind))) await refreshAtRefill();
+  // If the timestamp is still stale, the build route decides from its current balance.
+  return expiredEnergy() || canAfford(snap, kind);
+}
+
+export async function gateEnergy(kind: EnergyKind, run: () => void): Promise<void> {
+  if (await checkEnergy(kind)) run();
   else requestEnergy(kind);
+}
+
+/** A build the server refused for energy (the safety net behind a stale
+ * meter): re-read the meter and open the empty-energy sheet. True when it did. */
+export function openIfNoEnergy(e: unknown, kind: EnergyKind): boolean {
+  if (!(e instanceof ApiError) || e.code !== 'no_energy') return false;
+  void refreshEnergy();
+  requestEnergy(kind);
+  return true;
 }
 // --- end empty-energy moment ---
 

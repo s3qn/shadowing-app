@@ -3,6 +3,15 @@ import { BASE, fetch } from '@/lib/api-http';
 import { headers, json } from '@/lib/api-core';
 import type { Language, NativeLanguage, PosGroup } from '@/lib/api-types';
 import { refreshEnergyAfterAi } from '@/lib/energy';
+import { resolveAppLanguage } from '@/lib/i18n';
+import { getSettingsSync } from '@/lib/settings';
+
+/** The language an explanation is written in: the app's interface language,
+ * which already falls back to the understood language and then English. The
+ * backend uses `native` only when this is missing (an older client). */
+function answerLanguage(): string {
+  return resolveAppLanguage(getSettingsSync());
+}
 
 export type GlossSense = { pos: string[]; glosses: string[] };
 export type GlossEntry = { kanji: string[]; kana: string[]; senses: GlossSense[] };
@@ -43,7 +52,7 @@ export async function explainWord(
   language: Language = 'ja',
   native: NativeLanguage = 'en',
 ): Promise<string> {
-  const q = `word=${encodeURIComponent(word)}&sentence_ja=${encodeURIComponent(sentenceJa)}&sentence_en=${encodeURIComponent(sentenceEn)}&language=${encodeURIComponent(language)}&native=${encodeURIComponent(native)}`;
+  const q = `word=${encodeURIComponent(word)}&sentence_ja=${encodeURIComponent(sentenceJa)}&sentence_en=${encodeURIComponent(sentenceEn)}&language=${encodeURIComponent(language)}&native=${encodeURIComponent(native)}&answer=${encodeURIComponent(answerLanguage())}`;
   try {
     const out = await json<{ context: string }>(await fetch(`${BASE}/explain-word?${q}`, { headers: headers() }));
     return out.context;
@@ -106,6 +115,7 @@ async function explainChatRaw(body: Parameters<typeof explainChat>[0]): Promise<
         history: body.history,
         language: body.language ?? 'ja',
         native: body.native ?? 'en',
+        answer: answerLanguage(),
       }),
     }),
   );

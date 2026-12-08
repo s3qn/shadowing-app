@@ -89,6 +89,8 @@ export type CosmeticsCatalog = {
 export type Energy = {
   on: boolean;
   daily_max: number;
+  /** The free refill added at each 00:00 UTC (absent on an older server). */
+  refill_amount?: number;
   daily_left: number;
   granted_left: number;
   /** ISO time of the next 00:00 UTC. */

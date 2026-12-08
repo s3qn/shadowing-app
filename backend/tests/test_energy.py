@@ -16,10 +16,15 @@ from routers import progress as progress_r
 from routers import words as words_r
 import config
 import dependencies
+import progression
+import schedule
 import store
 import store_energy
 import suggest
 import user_profile
+
+REAL_PRICES = dict(energy.PRICES)  # before any fixture shrinks them
+SMALL_PRICES = {"create": 5, "regenerate": 3, "import": 10}
 
 AUTH = f"Bearer {config.SHADOW_TOKEN}"
 OWNER = "00000000-0000-4000-8000-00000000000f"
@@ -31,13 +36,19 @@ def _init_db(monkeypatch, tmp_path):
     monkeypatch.setattr(store, "DATA_DIR", tmp_path)
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "islands.db")
     store.init()
+    progression.init()
+    schedule.init()
     user_profile.init()
 
 
 @pytest.fixture
 def on(monkeypatch):
     monkeypatch.setattr(energy, "ON", True)
+    # The mechanics tests run on small round numbers: a cap of 7 and prices
+    # 5/3/10. The real table is asserted in test_prices_are_only_the_three_paid_kinds.
     monkeypatch.setattr(energy, "DAILY_UNITS", 7)
+    monkeypatch.setattr(energy, "WELCOME_GRANT", 0)
+    monkeypatch.setattr(energy, "PRICES", SMALL_PRICES)
     monkeypatch.setattr(energy, "GLOBAL_DAILY_UNITS", 1000)
     monkeypatch.setattr(dependencies, "OWNER_DEVICE", OWNER)
     monkeypatch.setattr(dependencies, "OWNER_ALIASES", frozenset())
@@ -111,7 +122,7 @@ def test_a_charge_past_both_balances_is_429_and_writes_nothing(on, monkeypatch):
     assert exc_info.value.detail["refill_at"] == energy.refill_at()
     assert _counts() == before
     # The cheaper call still fits in what is left.
-    energy.charge(dev, "regenerate", False)
+    charge_id = energy.charge(dev, "regenerate", False)
     assert energy.status(dev, False)["daily_left"] == 0
 
 
@@ -250,7 +261,7 @@ def test_status_carries_the_last_grant(on):
 
 
 def test_prices_are_only_the_three_paid_kinds(on):
-    assert energy.PRICES == {"create": 5, "regenerate": 3, "import": 10}
+    assert REAL_PRICES == {"create": 50, "regenerate": 30, "import": 100}
     # A stray charge of a free kind is a loud error, never a silent spend.
     for kind in ("say", "phrases", "revoice", "explain", "word", "pick"):
         with pytest.raises(KeyError):
@@ -281,9 +292,9 @@ def test_free_slots_write_no_ledger_row(on):
     assert [r["kind"] for r in _rows("builds", dev)] == ["create", "say", "pick_sentences"]
     # A failed free call gives its cap slot back, flag or no flag; the owner
     # took no slot, so nothing to give back.
-    dependencies._refund_use_slot(dev, "pick_sentences", "")
+    dependencies._refund_use_slot(dev, "pick_sentences")
     assert store.count_builds_today(dev, "pick_sentences") == 0
-    dependencies._refund_use_slot(OWNER, "pick_sentences", "")
+    dependencies._refund_use_slot(OWNER, "pick_sentences")
     assert _rows("builds", OWNER) == []
 
 
@@ -293,11 +304,11 @@ def test_status_carries_spent_today_by_kind(on):
     energy.charge(dev, "create", False)
     assert energy.status(dev, False)["spent_today"] == {"units": 5, "by_kind": {"create": 5}}
     energy.grant(OWNER, dev, "cat", 10)
-    energy.charge(dev, "regenerate", False)
+    charge_id = energy.charge(dev, "regenerate", False)
     assert energy.status(dev, False)["spent_today"] == {
         "units": 8, "by_kind": {"create": 5, "regenerate": 3}}
     # Net of refunds: the refunded kind drops out instead of showing 0.
-    energy.refund(dev, "regenerate", False)
+    assert energy.refund(dev, charge_id)
     assert energy.status(dev, False)["spent_today"] == {"units": 5, "by_kind": {"create": 5}}
     assert energy.status(OWNER, True)["spent_today"] == {"units": 0, "by_kind": {}}
 
@@ -371,8 +382,8 @@ def test_a_refund_nets_out_the_daily_grant_and_global_totals(on):
     dev = _dev()
     energy.grant(OWNER, dev, "cat", 10)
     energy.charge(dev, "create", False)  # 5 of 7 daily
-    energy.charge(dev, "create", False)  # 2 daily + 3 grant
-    energy.refund(dev, "create", False)
+    charge_id = energy.charge(dev, "create", False)  # 2 daily + 3 grant
+    assert energy.refund(dev, charge_id)
     rows = _rows("energy_ledger", dev)
     assert [(r["kind"], r["units"], r["from_grant"]) for r in rows][-1] == ("create", -5, -3)
     st = energy.status(dev, False)
@@ -382,10 +393,10 @@ def test_a_refund_nets_out_the_daily_grant_and_global_totals(on):
 
 def test_refund_is_a_no_op_for_the_owner_flag_off_or_with_no_charge(on, monkeypatch):
     dev = _dev()
-    energy.refund(dev, "create", False)  # nothing charged yet
-    energy.refund(OWNER, "create", True)
+    assert not energy.refund(dev, 0)
+    assert not energy.refund(OWNER, energy.charge(OWNER, "create", True))
     monkeypatch.setattr(energy, "ON", False)
-    energy.refund(dev, "create", False)
+    assert not energy.refund(dev, energy.charge(dev, "create", False))
     assert _rows("energy_ledger", dev) == [] and _rows("energy_ledger", OWNER) == []
 
 
@@ -467,10 +478,10 @@ def test_the_warning_fires_once_a_day_even_after_a_refund_dips_under(on, monkeyp
     monkeypatch.setattr(energy, "_relay_warning", sent.append)
     a, b = _dev(), _dev()
     energy.charge(a, "create", False)
-    energy.charge(b, "create", False)  # 10, crosses 8
+    charge_id = energy.charge(b, "create", False)  # 10, crosses 8
     energy._warn_thread.join(2)
     assert len(sent) == 1
-    energy.refund(b, "create", False)  # back to 5
+    assert energy.refund(b, charge_id)  # back to 5
     energy._warn_thread = None
     energy.charge(_dev(), "create", False)  # 10 again
     assert energy._warn_thread is None and len(sent) == 1
@@ -517,3 +528,166 @@ def test_flag_off_the_slot_helpers_and_progress_behave_as_before(monkeypatch):
     snap = _progress(dev)
     assert "energy" not in snap
     assert set(snap) == set(_progress(_dev()))
+
+
+# --- accrual: +25 a UTC day, capped at 50, granted stays apart ---
+
+@pytest.fixture
+def clock(monkeypatch):
+    """store._now() pinned to a fixed UTC day that tests can move forward."""
+    state = {"day": datetime(2031, 3, 1, 9, 30, tzinfo=timezone.utc)}
+    monkeypatch.setattr(store, "_now", lambda: state["day"].isoformat(timespec="seconds"))
+
+    def advance(days):
+        state["day"] += timedelta(days=days)
+    return advance
+
+
+@pytest.fixture
+def real(monkeypatch):
+    monkeypatch.setattr(energy, "ON", True)
+    monkeypatch.setattr(energy, "DAILY_UNITS", 100)
+    monkeypatch.setattr(energy, "REFILL_UNITS", 25)
+    monkeypatch.setattr(energy, "WELCOME_GRANT", 0)
+    monkeypatch.setattr(energy, "PRICES", REAL_PRICES)
+    monkeypatch.setattr(energy, "GLOBAL_DAILY_UNITS", 10**6)
+
+
+def _left(dev):
+    st = energy.status(dev, False)
+    return st["daily_left"], st["granted_left"]
+
+
+def test_day_zero_a_new_device_starts_at_100_and_can_make_two_islands(real, clock):
+    dev = _dev()
+    st = energy.status(dev, False)
+    assert (st["daily_left"], st["daily_max"], st["refill_amount"]) == (100, 100, 25)
+    energy.charge(dev, "create", False)
+    energy.charge(dev, "create", False)
+    assert _left(dev) == (0, 0)
+
+
+def test_four_idle_days_after_an_island_make_two_islands(real, clock):
+    dev = _dev()
+    energy.charge(dev, "create", False)  # 100 -> 50
+    energy.charge(dev, "create", False)  # 50 -> 0
+    clock(1)
+    assert _left(dev) == (25, 0)
+    with pytest.raises(HTTPException) as exc_info:
+        energy.charge(dev, "create", False)
+    assert exc_info.value.detail["code"] == "no_energy"
+    clock(1)
+    assert _left(dev) == (50, 0)
+    clock(2)
+    assert _left(dev) == (100, 0)
+    energy.charge(dev, "create", False)
+    energy.charge(dev, "create", False)
+    assert _left(dev) == (0, 0)
+
+
+def test_many_idle_days_cap_at_100(real, clock):
+    dev = _dev()
+    energy.charge(dev, "regenerate", False)  # 70 left
+    assert _left(dev) == (70, 0)
+    clock(400)
+    assert _left(dev) == (100, 0)
+
+
+def test_spend_then_refill_accrues_from_the_remainder(real, clock):
+    dev = _dev()
+    energy.charge(dev, "import", False)  # 100 -> 0
+    clock(1)
+    with pytest.raises(HTTPException):
+        energy.charge(dev, "regenerate", False)  # 25 < 30 and no grant
+    assert _left(dev) == (25, 0)
+
+
+def test_spend_then_refill_with_a_partial_balance(real, clock):
+    dev = _dev()
+    energy.charge(dev, "regenerate", False)  # 100 -> 70
+    clock(1)
+    assert _left(dev) == (95, 0)
+    energy.charge(dev, "regenerate", False)  # 95 -> 65
+    clock(1)
+    assert _left(dev) == (90, 0)
+
+
+def test_granted_is_untouched_by_the_refill_and_the_cap(real, clock):
+    dev = _dev()
+    energy.grant(OWNER, dev, "cat", 300)
+    energy.charge(dev, "import", False)  # 100 daily
+    energy.charge(dev, "import", False)  # 100 grant
+    assert _left(dev) == (0, 200)
+    clock(30)
+    assert _left(dev) == (100, 200)
+    energy.charge(dev, "create", False)  # daily first
+    assert _left(dev) == (50, 200)
+
+
+def test_a_refund_returns_the_daily_part_up_to_the_cap(real, clock):
+    dev = _dev()
+    charge_id = energy.charge(dev, "create", False)
+    assert energy.refund(dev, charge_id)
+    assert _left(dev) == (100, 0)
+
+
+def test_out_of_order_build_refunds_keep_both_buckets_and_bill_success(real):
+    dev = _dev()
+    energy.grant(OWNER, dev, "cat", 100)
+    successful = dependencies._take_build_slot(dev, "create", "create")
+    free = dependencies._take_build_slot(dev, "create", "create")
+    grant = dependencies._take_build_slot(dev, "create", "create")
+    assert _left(dev) == (0, 50)
+
+    dependencies._refund_build_slot(dev, free)
+    assert _left(dev) == (50, 50)
+    dependencies._refund_build_slot(dev, grant)
+    dependencies._refund_build_slot(dev, free)
+    assert _left(dev) == (50, 100)
+    assert [row["id"] for row in _rows("builds", dev)] == [successful.id]
+    assert [row["refund_for"] for row in _rows("energy_ledger", dev) if row["units"] < 0] == [
+        free.charge_id, grant.charge_id,
+    ]
+
+
+def test_charge_refund_is_limited_to_the_charged_device(real):
+    dev = _dev()
+    charge_id = energy.charge(dev, "create", False)
+    assert not energy.refund(_dev(), charge_id)
+    assert _left(dev) == (50, 0)
+
+
+# --- the welcome gift ---
+
+def test_welcome_is_given_once_into_the_granted_bucket(real, monkeypatch):
+    monkeypatch.setattr(energy, "WELCOME_GRANT", 50)
+    dev = _dev()
+    assert _left(dev) == (100, 50)
+    assert _left(dev) == (100, 50)  # a second status call or a retry
+    energy.charge(dev, "create", False)
+    assert _left(dev) == (50, 50)
+    assert [(r["amount"], r["note"]) for r in _rows("energy_grants", dev)] == [(50, "welcome")]
+
+
+def test_welcome_survives_the_refill_and_is_spent_after_daily(real, clock, monkeypatch):
+    monkeypatch.setattr(energy, "WELCOME_GRANT", 50)
+    dev = _dev()
+    energy.charge(dev, "import", False)  # all 100 daily
+    energy.charge(dev, "create", False)  # all 50 from the welcome gift
+    assert _left(dev) == (0, 0)
+    energy.grant(OWNER, dev, "cat", 20)
+    clock(10)
+    assert _left(dev) == (100, 20)
+    energy.charge(dev, "import", False)  # 100 daily
+    assert _left(dev) == (0, 20)
+
+
+
+def test_welcome_is_not_repaid_after_an_energy_call_by_charge_first(real, monkeypatch):
+    monkeypatch.setattr(energy, "WELCOME_GRANT", 50)
+    dev = _dev()
+    energy.charge(dev, "create", False)  # no status call before it
+    energy.status(dev, False)
+    assert len(_rows("energy_grants", dev)) == 1
+    assert energy.status(OWNER, True)["granted_left"] == 0
+    assert _rows("energy_grants", OWNER) == []
