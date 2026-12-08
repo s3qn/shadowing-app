@@ -2,7 +2,7 @@
   "expo": {
     "name": "Echo Tail",
     "slug": "echo-tail",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/app-icons/f01.png",
     "scheme": "echotail",
