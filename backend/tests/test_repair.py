@@ -66,6 +66,13 @@ def write_captions(iid, auto, asr_events=False):
                                 "asr_events": asr if asr_events else []}, ensure_ascii=False))
 
 
+@pytest.fixture(autouse=True)
+def _one_worker(monkeypatch):
+    """fake_llm answers by call order, so batches must run one at a time or
+    which batch gets which reply depends on thread scheduling."""
+    monkeypatch.setattr(repair, "WORKERS", 1)
+
+
 def fake_llm(replies):
     """A model whose answers come from `replies` (one per batch, in order);
     records every prompt and the `ref` the job passed for the cost row."""
@@ -278,7 +285,6 @@ def test_repair_lines_failed_batch_leaves_sure_none_and_counts():
 
 
 def test_repair_lines_deadline_stops_later_batches(monkeypatch):
-    monkeypatch.setattr(repair, "WORKERS", 1)
     clock = iter([0.0, 0.0, repair.JOB_DEADLINE_S + 1, repair.JOB_DEADLINE_S + 1, repair.JOB_DEADLINE_S + 2])
     monkeypatch.setattr(repair.time, "monotonic", lambda: next(clock))
     model = fake_llm([[]])
@@ -417,7 +423,6 @@ def test_job_without_captions_json_repairs_but_marks_nothing(monkeypatch):
 def test_job_partial_failure_applies_without_caching_then_retries(monkeypatch):
     monkeypatch.setattr(generate, "translate_lines", lambda b, *a, **k: ["en"] * len(b))
     monkeypatch.setattr(repair, "BATCH", 1)
-    monkeypatch.setattr(repair, "WORKERS", 1)
     vid = str(uuid.uuid4())[:11]
     texts = ["チュージョンがいるんだよ", "記憶ない"]
     iid = make_island(texts, video_id=vid)
