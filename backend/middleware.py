@@ -48,6 +48,7 @@ REQUIRE_SIGNIN = _signin_required(config.REQUIRE_SIGNIN_RAW)
 
 PUBLIC_PATHS = (
     "/health", "/shadow/health", "/shadow", "/shadow/", "/shadow/privacy", "/shadow/app/latest",
+    "/shadow/delete-account", "/shadow/android",
     # support-packs: Apple posts here with no bearer; the JWS signature is the proof.
     "/shadow/iap/notifications",
 )
@@ -191,6 +192,8 @@ _HTML_CSP = (
     b"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
     b"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
+# The Android waitlist page posts its one form back to itself; still no script.
+_FORM_CSP = _HTML_CSP.replace(b"form-action 'none'", b"form-action 'self'")
 # The dev upload page is one inline script plus inline style that calls its own API.
 _UPLOAD_CSP = (
     b"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
@@ -219,7 +222,9 @@ class SecurityHeaders:
                 ctype = next((v for k, v in headers if k.lower() == b"content-type"), b"")
                 if ctype.lower().startswith(b"text/html"):
                     upload = dev_upload.enabled() and scope["path"] == "/shadow/dev/upload"
-                    headers.append((b"content-security-policy", _UPLOAD_CSP if upload else _HTML_CSP))
+                    form = scope["path"] == "/shadow/android"
+                    csp = _UPLOAD_CSP if upload else _FORM_CSP if form else _HTML_CSP
+                    headers.append((b"content-security-policy", csp))
                 message = {**message, "headers": headers}
             await send(message)
 

@@ -199,4 +199,11 @@ CREATE TABLE IF NOT EXISTS tts_spend (
   requests INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (provider, month)
 );
+CREATE TABLE IF NOT EXISTS waitlist (
+  email      TEXT PRIMARY KEY,
+  lang       TEXT NOT NULL DEFAULT 'other',
+  tester     INTEGER NOT NULL DEFAULT 0,
+  source     TEXT NOT NULL DEFAULT 'web',
+  created_at TEXT NOT NULL
+);
 """

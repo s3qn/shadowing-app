@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo Tail for Android</title>
+<style>
+:root{color-scheme:light dark}
+body{font:17px/1.6 system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:1.5rem 1rem;background:#ffffff;color:#1a1a1a}
+a{color:#0b57d0}
+h1{font-size:1.8rem}
+label{display:block;margin:1rem 0 .3rem;font-weight:600}
+input[type=email],select{font:inherit;width:100%;box-sizing:border-box;padding:.6rem .7rem;border:1px solid #9a9a9a;border-radius:.5rem;background:transparent;color:inherit}
+.check{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}
+.check input{margin-top:.35rem;width:1.1rem;height:1.1rem}
+.hint{font-size:.9rem;opacity:.75;margin:.2rem 0 0}
+form~.hint{margin-top:1.5rem}
+button{font:inherit;font-weight:600;margin-top:1.3rem;padding:.7rem 1.4rem;border:0;border-radius:.6rem;background:#0b57d0;color:#ffffff}
+.note{padding:.8rem 1rem;border-radius:.6rem}
+.ok{background:#e6f4ea}
+.bad{background:#fce8e6}
+.trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+@media (prefers-color-scheme:dark){body{background:#121212;color:#e8e8e8}a{color:#8ab4f8}button{background:#8ab4f8;color:#121212}.ok{background:#1e3a2a}.bad{background:#4a1f1c}}
+</style>
+</head>
+<body>
+<h1>Echo Tail for Android</h1>
+<p>Echo Tail turns what you say about your own day into sentences in the language you are learning, read by a natural voice, so you can shadow them. It is on iPhone now and coming to Google Play.</p>
+{{note}}
+<!--form-->
+<form method="post" action="/shadow/android">
+<label for="email">Your Google account email</label>
+<input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
+<p class="hint">Use the one signed in on your Android phone. Google Play only lets that account join the test.</p>
+<label for="lang">What are you learning?</label>
+<select id="lang" name="lang">{{options}}</select>
+<label class="check"><input type="checkbox" name="tester" value="yes"> <span>I want to test early builds before launch. Google asks testers to keep the app installed for 14 days in a row.</span></label>
+<div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+<input type="hidden" name="source" value="{{source}}">
+<button type="submit">Join the waitlist</button>
+</form>
+<!--/form-->
+<p class="hint">We use your email only to tell you about the Android launch and, if you asked, to invite you to the test. Then we delete the list. To be removed sooner, email <a href="mailto:sean@larch-networks.com">sean@larch-networks.com</a>. <a href="/shadow/privacy">Privacy policy</a>.</p>
+</body>
+</html>
