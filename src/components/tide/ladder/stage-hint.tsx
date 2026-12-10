@@ -2,13 +2,18 @@
 // falls into the band, then slides down and becomes the stop button with a pulse ring. Its
 // Pressable is the one stop control (`stopOnce` through `onPress`, shared with the body's
 // tap); on a hands-free-off step the same tap starts the count. `StageStamp` owns every
-// clock; this file only maps the SharedValues to transforms and opacities.
+// clock; this file only maps the SharedValues to transforms and opacities. The word under
+// the emoji is measured and fitted inside the inner ring (`badgeFit`): a long one gets a
+// smaller emoji, less tracking, a two-line split and a smaller size, never a spill.
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Extrapolation, interpolate, type SharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 
+import { MeasureText } from '@/components/measure-text';
 import { fonts } from '@/constants/fonts';
 import { prism } from '@/constants/theme';
 import { hapticImpact } from '@/lib/haptics';
+import { badgeFit } from '@/lib/fit-line';
 import { useT } from '@/lib/i18n';
 
 /** The seal's diameter; the stop button is 0.75 of it. */
@@ -20,6 +25,16 @@ const SEAL_RIM = 'rgba(255,84,104,0.55)';
 const SEAL_INK = 'rgba(255,84,104,0.95)';
 /** The fall's start, fully above the screen. */
 const FROM = -400;
+/** The word's base size and tracking; Arabic gets no tracking, which would break its joins. */
+const WORD = 11;
+const TRACK = 2;
+const ARABIC = /[\u0600-\u06FF\u0750-\u077F]/;
+/**
+ * The line widths the word may take: the inner ring's chord (radius 42) at the word's
+ * lowest line, less a 3pt margin. Roomy: 40pt emoji line over one 13pt line. Tight:
+ * 30pt emoji line over one or two lines.
+ */
+const BOX = { one: 60, oneTight: 66, two: 56, min: 8 / WORD };
 
 /** A SharedValue read that never throws on the UI thread (Expo Go exits on one): a non-number reads as `d`. */
 export function fin(v: number, d = 0): number {
@@ -53,6 +68,13 @@ type Props = {
 export function StageHint({ fall, sq, out, travel, press, pulse, pulseOn, emoji, word, active, onPress, rest, stopY, rec, reduced }: Props) {
   const { t } = useT();
   const dy = stopY - rest;
+  const [measured, setMeasured] = useState<{ word: string; w: number[] } | null>(null);
+  const parts = word.split(' ');
+  const tracking = ARABIC.test(word) ? 0 : TRACK;
+  const fit =
+    measured && measured.word === word
+      ? badgeFit(word, { w0: measured.w[0]!, parts: measured.w.slice(1) }, { ...BOX, tracking })
+      : { lines: [word], scale: 1, tracking, tight: false };
 
   const sealStyle = useAnimatedStyle(() => {
     const f = fin(fall.value);
@@ -112,10 +134,13 @@ export function StageHint({ fall, sq, out, travel, press, pulse, pulseOn, emoji,
           <View style={styles.rim} pointerEvents="none" />
           <Animated.View style={[styles.fill, fillStyle]} pointerEvents="none" />
           <View style={styles.inner} pointerEvents="none" />
+          <MeasureText texts={[word, ...(parts.length > 1 ? parts : [])]} style={[styles.word, styles.untracked]} onWidths={(w) => setMeasured({ word, w })} />
           <Animated.View style={[styles.label, labelStyle]} pointerEvents="none">
-            <Text style={styles.emoji}>{emoji}</Text>
-            <Text style={styles.word} numberOfLines={1}>
-              {word}
+            <Text style={fit.tight ? styles.emojiTight : styles.emoji}>{emoji}</Text>
+            <Text
+              style={[styles.word, { fontSize: WORD * fit.scale, lineHeight: Math.ceil(13 * fit.scale), letterSpacing: fit.tracking }]}
+              numberOfLines={fit.lines.length}>
+              {fit.lines.join('\n')}
             </Text>
           </Animated.View>
           <Animated.View style={[styles.square, squareStyle]} pointerEvents="none" />
@@ -135,7 +160,9 @@ const styles = StyleSheet.create({
   inner: { position: 'absolute', top: 6, left: 6, right: 6, bottom: 6, borderRadius: 999, borderWidth: 1.5, borderColor: SEAL_RIM },
   label: { alignItems: 'center', justifyContent: 'center', gap: 2 },
   emoji: { fontSize: 34, lineHeight: 40 },
-  word: { fontFamily: fonts.ui, fontSize: 11, lineHeight: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 2, color: SEAL_INK },
+  emojiTight: { fontSize: 26, lineHeight: 30 },
+  word: { fontFamily: fonts.ui, fontSize: WORD, lineHeight: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: TRACK, color: SEAL_INK, textAlign: 'center' },
+  untracked: { letterSpacing: 0 },
   square: { position: 'absolute', top: (SEAL - 24) / 2, left: (SEAL - 24) / 2, width: 24, height: 24, borderRadius: 5, backgroundColor: '#FFFFFF' },
   pulse: { position: 'absolute', top: -3, left: -3, right: -3, bottom: -3, borderRadius: 999, borderWidth: 2, borderColor: SEAL_RED },
 });
