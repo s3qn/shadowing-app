@@ -190,8 +190,8 @@ async function persist(): Promise<void> {
 async function restore(): Promise<void> {
   try {
     const saved = JSON.parse((await AsyncStorage.getItem(STORE_KEY)) ?? '[]') as Pending[];
+    // The saved copy stays until a send succeeds: startJourney rewrites it after the flush.
     if (Array.isArray(saved)) pending = [...saved, ...pending];
-    await AsyncStorage.removeItem(STORE_KEY);
   } catch {
     // A broken saved queue is not worth a crash.
   }
@@ -216,7 +216,7 @@ export function startJourney(): () => void {
   if (started) return () => undefined;
   started = true;
   newSession();
-  void restore().then(flush);
+  void restore().then(flush).then(persist);
   let step = getSettingsSync().guideStep;
   const unsubscribe = subscribeSettings(() => {
     const next = getSettingsSync().guideStep;
