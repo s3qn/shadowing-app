@@ -171,6 +171,12 @@
   [
    "GET"
   ],
+  "/shadow/i/{name}"
+ ],
+ [
+  [
+   "GET"
+  ],
   "/shadow/islands"
  ],
  [
@@ -280,6 +286,12 @@
    "GET"
   ],
   "/shadow/progress"
+ ],
+ [
+  [
+   "GET"
+  ],
+  "/shadow/referral"
  ],
  [
   [
@@ -614,6 +626,12 @@
    "POST"
   ],
   "/shadow/podcasts/import"
+ ],
+ [
+  [
+   "POST"
+  ],
+  "/shadow/referral/claim"
  ],
  [
   [

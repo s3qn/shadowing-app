@@ -17,7 +17,8 @@ import { fr as record } from './record';
 import { fr as rate } from './rate';
 import { fr as review } from './review';
 import { fr as settings } from './settings';
+import { fr as share } from './share';
 import { fr as video } from './video';
 import { fr as wardrobe } from './wardrobe';
 
-export const fr = { ...admin, ...beforeAfter, ...common, ...drive, ...home, ...importFile, ...intro, ...leaderboard, ...playerIsland, ...playerSheets, ...playerTide, ...player, ...podcast, ...profile, ...rate, ...record, ...review, ...settings, ...video, ...wardrobe } satisfies Record<Key, string>;
+export const fr = { ...admin, ...beforeAfter, ...common, ...drive, ...home, ...importFile, ...intro, ...leaderboard, ...playerIsland, ...playerSheets, ...playerTide, ...player, ...podcast, ...profile, ...rate, ...record, ...review, ...settings, ...share, ...video, ...wardrobe } satisfies Record<Key, string>;

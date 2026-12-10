@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
+import referral
 import store_energy
 import suggest
 
@@ -87,6 +88,7 @@ def status(device: str, owner: bool) -> dict:
     else:
         _welcome(device)
         daily_left, granted_left = _balances(device)
+        referral.settle(device)
     last = store_energy.energy_last_grant(device)
     by_kind = store_energy.energy_spent_today_by_kind(device)
     return {
@@ -99,6 +101,9 @@ def status(device: str, owner: bool) -> dict:
         "spent_today": {"units": sum(by_kind.values()), "by_kind": by_kind},
         "prices": {**FREE_FOR_OLD_CLIENTS, **PRICES},
         "owner": owner,
+        # v1.1 invites: while set, no build is charged. The daily AI-build
+        # budget still holds (guardrails.check_budget runs before charge).
+        "unlimited_until": None if owner else referral.unlimited_until(device),
         "last_grant": (
             {"id": last["id"], "amount": last["amount"], "at": last["created_at"]}
             if last else None
@@ -120,6 +125,9 @@ def charge(device: str, kind: str, owner: bool) -> int | None:
     if not ON or owner:
         return None
     units = PRICES[kind]
+    referral.settle(device)
+    if referral.unlimited_until(device):
+        return None
     _welcome(device)
     code, after, warn, charge_id = store_energy.energy_spend(
         device, kind, units, DAILY_UNITS, GLOBAL_DAILY_UNITS,

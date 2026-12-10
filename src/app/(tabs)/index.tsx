@@ -24,6 +24,7 @@ import { IslandPeek, type IslandPeekContext, type IslandPeekHandle } from '@/com
 import { useHomeSearch } from '@/hooks/home/use-home-search';
 import { CatConstellation } from '@/components/cat-constellation';
 import { StatsChips } from '@/components/home/stats-chips';
+import { InviteBanner } from '@/components/share-card';
 import { PracticeDock, DOCK_H } from '@/components/home/practice-dock';
 import { LangFlagButton } from '@/components/home/lang-flag-button';
 import { devHomeSim } from '@/lib/dev-simulate';
@@ -661,6 +662,7 @@ export default function IslandsScreen() {
           onEnergy={() => setEnergyOpen(true)}
           energyActive={focused}
         />
+        <InviteBanner focused={focused} hasIslands={islands.length > 0} />
         {/* pill-tray-tab-bar: sort row start */}
         <SortRow sort={sort} onSort={setSort} labels={SORT_LABEL} />
         {/* pill-tray-tab-bar: sort row end */}

@@ -440,6 +440,19 @@
     "title": "Body_post_voice_shadow_dev_review_voice_post",
     "type": "object"
    },
+   "Body_referral_claim_shadow_referral_claim_post": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "Body_referral_claim_shadow_referral_claim_post",
+    "type": "object"
+   },
    "Body_regenerate_shadow_islands__island_id__regenerate_post": {
     "properties": {
      "complexity": {
@@ -4029,6 +4042,54 @@
     "summary": "Health"
    }
   },
+  "/shadow/i/{name}": {
+   "get": {
+    "description": "Public: no token and no device, like the privacy page.",
+    "operationId": "referral_landing_shadow_i__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "l",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "L",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Referral Landing"
+   }
+  },
   "/shadow/iap/notifications": {
    "post": {
     "description": "App Store Server Notifications V2. Public (middleware.PUBLIC_PATHS):\nthe signature on `signedPayload` is the whole proof, so a body that does\nnot verify is 401 and Apple retries nothing it should not.",
@@ -6650,6 +6711,132 @@
      }
     },
     "summary": "Get Progress"
+   }
+  },
+  "/shadow/referral": {
+   "get": {
+    "operationId": "referral_get_shadow_referral_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-device",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Device",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Referral Get Shadow Referral Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Referral Get"
+   }
+  },
+  "/shadow/referral/claim": {
+   "post": {
+    "operationId": "referral_claim_shadow_referral_claim_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-device",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Device",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_referral_claim_shadow_referral_claim_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Referral Claim Shadow Referral Claim Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Referral Claim"
    }
   },
   "/shadow/review/cards": {

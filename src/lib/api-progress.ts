@@ -102,6 +102,8 @@ export type Energy = {
   last_grant: unknown;
   builds_max: number;
   builds_left: number;
+  /** v1.1 invites: ISO end of an unlimited window from a friend's invite; builds are not charged until then. */
+  unlimited_until?: string | null;
 };
 
 export async function getEnergy(): Promise<Energy> {
@@ -268,4 +270,31 @@ export type Profile = {
 
 export async function getProfile(username: string, ui = 'en'): Promise<Profile> {
   return json<Profile>(await expoFetch(`${BASE}/profile/${encodeURIComponent(username)}?ui=${encodeURIComponent(ui)}`, { headers: headers() }));
+}
+
+// ---- v1.1 invites ----
+
+/** One friend this account invited: their handle when they have one, their practice days so far (0..days_needed) and whether they paid out. */
+export type InviteFriend = { name: string | null; days: number; done: boolean };
+
+/** GET /referral: both sides of the invite. */
+export type Referral = {
+  username: string | null;
+  invited_by: string | null;
+  friend_grant: number;
+  days_needed: number;
+  unlimited_days: number;
+  unlimited_until: string | null;
+  invites: InviteFriend[];
+};
+
+export async function getReferral(): Promise<Referral> {
+  return json<Referral>(await expoFetch(`${BASE}/referral`, { headers: headers() }));
+}
+
+/** The friend's side: records the invite and pays the friend grant once. */
+export async function claimInvite(name: string): Promise<Referral> {
+  const form = new FormData();
+  form.append('name', name);
+  return json<Referral>(await expoFetch(`${BASE}/referral/claim`, { method: 'POST', headers: headers(), body: form }));
 }

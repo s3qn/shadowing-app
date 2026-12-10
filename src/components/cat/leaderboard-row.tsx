@@ -38,11 +38,8 @@ export type EquippedIds = Partial<Record<Slot, string | null>>;
  * accessory, face, head. Plain Images only: no Rive, no blur, nothing animated.
  */
 
-// TODO(perf): swap the live Rive medallion for a pre-baked thumbnail (D47).
-const Medallion = memo(function Medallion({ size, equipped }: { size: number; equipped: EquippedIds }) {
-  const k = size / WINDOW;
-  const ox = size / 2 - WIN_CX * k;
-  const oy = size / 2 - WIN_CY * k;
+/** The dressed cat's layers on the 1254 canvas scaled by `k`, top left at 0,0. */
+function CatLayers({ k, equipped }: { k: number; equipped: EquippedIds }) {
   const item = (slot: Slot) => {
     const id = equipped[slot];
     return id ? { id, src: ITEM_IMAGES[id] } : null;
@@ -56,15 +53,37 @@ const Medallion = memo(function Medallion({ size, equipped }: { size: number; eq
     );
   const full = { position: 'absolute' as const, left: 0, top: 0, width: CANVAS * k, height: CANVAS * k };
   return (
+    <>
+      <Image source={BASE_CAT} resizeMode="contain" style={full} />
+      {tailBow ? place('tail', tailBow.src, SLOT_BOX.tail) : null}
+      {place('body', item('body')?.src, SLOT_BOX.body)}
+      <Image source={PAWS} resizeMode="contain" style={full} />
+      {neck ? place('accessory', neck.src, SLOT_BOX.accessory) : null}
+      {place('face', item('face')?.src, SLOT_BOX.face)}
+      {place('head', item('head')?.src, SLOT_BOX.head)}
+    </>
+  );
+}
+
+/** The whole dressed cat as plain Images in a `size` square: safe to capture
+ * into a picture (the share card), where a live Rive view may come out blank. */
+export const StaticCat = memo(function StaticCat({ size, equipped }: { size: number; equipped: EquippedIds }) {
+  return (
+    <View style={{ width: size, height: size }}>
+      <CatLayers k={size / CANVAS} equipped={equipped} />
+    </View>
+  );
+});
+
+// TODO(perf): swap the live Rive medallion for a pre-baked thumbnail (D47).
+const Medallion = memo(function Medallion({ size, equipped }: { size: number; equipped: EquippedIds }) {
+  const k = size / WINDOW;
+  const ox = size / 2 - WIN_CX * k;
+  const oy = size / 2 - WIN_CY * k;
+  return (
     <View style={[styles.medal, { width: size, height: size, borderRadius: size / 2, experimental_backgroundImage: 'radial-gradient(circle at 50% 35%, #3A5C8C, #223A5E)' }]}>
       <View style={{ position: 'absolute', left: ox, top: oy, width: CANVAS * k, height: CANVAS * k }}>
-        <Image source={BASE_CAT} resizeMode="contain" style={full} />
-        {tailBow ? place('tail', tailBow.src, SLOT_BOX.tail) : null}
-        {place('body', item('body')?.src, SLOT_BOX.body)}
-        <Image source={PAWS} resizeMode="contain" style={full} />
-        {neck ? place('accessory', neck.src, SLOT_BOX.accessory) : null}
-        {place('face', item('face')?.src, SLOT_BOX.face)}
-        {place('head', item('head')?.src, SLOT_BOX.head)}
+        <CatLayers k={k} equipped={equipped} />
       </View>
     </View>
   );

@@ -172,6 +172,20 @@ CREATE TABLE IF NOT EXISTS energy_grants (
   granted_by      TEXT NOT NULL,
   created_at      TEXT NOT NULL
 );
+-- v1.1 invites (referral.py): one row per friend, ever; rewarded_at is set
+-- once the friend practised on referral.DAYS_NEEDED days.
+CREATE TABLE IF NOT EXISTS referrals (
+  friend        TEXT PRIMARY KEY,
+  inviter       TEXT NOT NULL,
+  inviter_name  TEXT NOT NULL,
+  claimed_at    TEXT NOT NULL,
+  rewarded_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_referrals_inviter ON referrals(inviter);
+CREATE TABLE IF NOT EXISTS energy_unlimited (
+  device  TEXT PRIMARY KEY,
+  until   TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS llm_calls (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   tag           TEXT NOT NULL,
