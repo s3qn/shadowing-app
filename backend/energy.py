@@ -1,7 +1,14 @@
-"""bl52-energy: a free energy balance per device that gains 25 each UTC midnight
-and caps at 50 (one free island every two days), spent by the three routes
-that make a new island from scratch, with a global daily stop and owner
-grants.
+"""bl52-energy: a free energy balance per device that gains REFILL_UNITS (25)
+each UTC midnight and caps at DAILY_UNITS (100), plus a one-time
+WELCOME_GRANT (50) that never expires, so a new device starts with 150 (three
+islands) and then earns one free island every two days. It is spent by the
+three routes that make a new island from scratch, with a global daily stop
+(GLOBAL_DAILY_UNITS, 30000) and owner grants.
+
+This file is the one source of truth for every energy number. Prod sets no
+override (backend/prod.env.example leaves them out on purpose), the client's
+fallbacks in src/lib/energy.ts mirror them, and `npm run check:rules` fails
+when either drifts. Docs point here instead of repeating the numbers.
 
 Everything is behind SHADOW_ENERGY, on by default (SHADOW_ENERGY=0 turns it
 off). With it off `charge` is a no-op, `status` is never called by a route, and

@@ -77,7 +77,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "check:rules": "node tools/rules/check.js",
-    "test:rules": "node --test tools/rules/"
+    "test:rules": "node --test tools/rules/*.test.js"
   },
   "private": true
 }

@@ -88,8 +88,16 @@ eas submit -p ios --latest
 Builds 22 and newer block themselves when the backend lists a higher build.
 Never run these before Sean accepts, and never as part of `release`:
 
-- iOS: `python3 tools/asc-testflight.py publish --build N` (set `SHADOW_DATA_DIR`
-  to `/home/sean/shadow-prod/data` first).
+- iOS, TestFlight channel: `python3 tools/asc-testflight.py publish --build N`
+  (set `SHADOW_DATA_DIR` to `/home/sean/shadow-prod/data` first). Only
+  TestFlight installs read this entry.
+- iOS, App Store channel: `python3 tools/set-latest-build.py --ios-store N`,
+  only once build N is live on the App Store. App Store installs read only
+  this entry and open the App Store. The app tells the two apart with
+  StoreKit's AppTransaction environment (Production or Sandbox); when it
+  cannot tell, it never blocks. App Store builds made before this change
+  (the 1.0.0 launch build) still read the TestFlight entry, so do not
+  publish a TestFlight gate while one of them is the live App Store build.
 - Android: `python3 tools/set-latest-build.py --android N --url <expo.dev artifact url>`
   right before `tools/android-release-mail.py` with the same build and apk.
 - Rollback: the same command with the old number.
