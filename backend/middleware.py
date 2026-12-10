@@ -16,6 +16,7 @@ import config
 import dependencies
 import dev_upload
 import guardrails  # --- ai-guardrails ---
+import journey
 
 
 class RedactAccessLog(logging.Filter):
@@ -87,6 +88,10 @@ class DeviceGuard:
         ):
             await self.app(scope, receive, send)
             return
+        # Journey dashboard: a plain browser page; its routes check SHADOW_JOURNEY_KEY.
+        if journey.is_dash_path(scope["path"]):
+            await self.app(scope, receive, send)
+            return
         headers = dict(scope["headers"])
         query = parse_qs(scope["query_string"].decode("latin-1"))
         device = headers.get(b"x-shadow-device", b"").decode("latin-1")
@@ -123,7 +128,11 @@ class DeviceGuard:
             kept.append((b"x-shadow-device", principal.encode()))
             scope["headers"] = kept
         # --- end sign-in ---
-        elif REQUIRE_SIGNIN:
+        elif REQUIRE_SIGNIN and not (
+            # Journey events start at Welcome, before sign-in exists; the
+            # route still needs the bearer token and a well-formed device id.
+            scope["path"] == "/shadow/journey" and dependencies.DEVICE_ID_RE.match(device)
+        ):
             response = JSONResponse({"detail": "sign-in required"}, status_code=401)
             await response(scope, receive, send)
             return
@@ -231,6 +240,7 @@ class SecurityHeaders:
                 if ctype.lower().startswith(b"text/html"):
                     upload = dev_upload.enabled() and scope["path"] == "/shadow/dev/upload"
                     form = scope["path"] == "/shadow/android"
+                    upload = upload or scope["path"] == journey.DASH
                     csp = _UPLOAD_CSP if upload else _FORM_CSP if form else _HTML_CSP
                     headers.append((b"content-security-policy", csp))
                 message = {**message, "headers": headers}

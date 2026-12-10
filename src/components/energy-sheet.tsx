@@ -22,6 +22,7 @@ import type { Energy } from '@/lib/api';
 import { priceOf, untilRefill, useMinute, type EnergyKind } from '@/lib/energy';
 import { useDir, useT } from '@/lib/i18n';
 import { openSupportSheet, useSupportEntryVisible } from '@/lib/iap';
+import { trackOverlay } from '@/lib/journey';
 
 const KINDS: EnergyKind[] = ['create', 'regenerate', 'import'];
 const KIND_COLOUR: Record<EnergyKind, string> = { create: '#7CC8FF', regenerate: '#A58BFF', import: '#FFC857' };
@@ -47,6 +48,7 @@ export function EnergySheet({ open, onClose, energy, onSupport = openSupportShee
   const { t } = useT();
   // support-packs: the Support row shows only once StoreKit has the products (never on web, Expo Go or Android).
   const iapReady = useSupportEntryVisible();
+  useEffect(() => trackOverlay('#energy', open), [open]);
   // The Support row closes this sheet first and opens the next one in `onDismissed`:
   // a Modal opened over a closing Modal never shows on iOS (streak-sheet.tsx).
   const toSupport = useRef(false);

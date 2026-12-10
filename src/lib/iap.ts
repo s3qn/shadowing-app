@@ -18,6 +18,7 @@ import { type Energy, verifyIapPurchase } from '@/lib/api';
 import { ApiError } from '@/lib/api-core';
 import { applyServerEnergy, devAdjustGranted } from '@/lib/energy';
 import { afterSheets } from '@/lib/sheet-stack';
+import { trackAction } from '@/lib/journey';
 
 type Purchase = { productId: string; purchaseState: 'pending' | 'purchased' | 'unknown'; purchaseToken?: string | null };
 type Product = { id: string; displayPrice: string };
@@ -186,6 +187,7 @@ async function settle(p: Purchase, quiet: boolean): Promise<Grant | null> {
   }
   const grant: Grant = { amount: res.granted, energy: res.energy };
   if (!quiet) emit({ kind: 'granted', packId: p.productId, ...grant });
+  if (!quiet) trackAction('purchase', p.productId);
   return grant;
 }
 

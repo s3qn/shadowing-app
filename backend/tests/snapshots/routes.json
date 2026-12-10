@@ -237,6 +237,30 @@
   [
    "GET"
   ],
+  "/shadow/journey/dash"
+ ],
+ [
+  [
+   "GET"
+  ],
+  "/shadow/journey/dash/data"
+ ],
+ [
+  [
+   "GET"
+  ],
+  "/shadow/journey/dash/screens/{picture}"
+ ],
+ [
+  [
+   "GET"
+  ],
+  "/shadow/journey/dash/user/{install}"
+ ],
+ [
+  [
+   "GET"
+  ],
   "/shadow/leaderboard"
  ],
  [
@@ -632,6 +656,12 @@
    "POST"
   ],
   "/shadow/islands/{island_id}/video-audio"
+ ],
+ [
+  [
+   "POST"
+  ],
+  "/shadow/journey"
  ],
  [
   [
