@@ -198,6 +198,13 @@ async function restore(): Promise<void> {
   }
 }
 
+/** Sends now and saves what could not be sent, for moments that may be the last (the error screen). */
+export function flushJourney(): void {
+  void persist()
+    .then(flush)
+    .then(persist);
+}
+
 /** Account deletion: drops every event not sent yet, in memory and on disk,
  * so nothing from before the deletion reaches the server afterwards. Call it
  * before the delete request. Tracking goes on in a fresh session. */
@@ -255,7 +262,11 @@ export function startJourney(): () => void {
 
 /** Root layout hook: starts tracking when `ready`, and reports each route change. */
 export function useJourney(ready: boolean, segments: string[]): void {
-  useEffect(() => (ready ? startJourney() : undefined), [ready]);
+  // No cleanup: the uploader lives as long as the app, so a root error screen
+  // that unmounts this layout still sends what it recorded.
+  useEffect(() => {
+    if (ready) startJourney();
+  }, [ready]);
   const name = routeName(segments);
   useEffect(() => {
     if (ready) trackScreen(name);

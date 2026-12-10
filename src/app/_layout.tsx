@@ -24,7 +24,7 @@ import { loadSession, onSessionLost } from '@/lib/auth';
 import { loadDeviceId } from '@/lib/device';
 import { getBetaSync, loadBetaCache, refreshBeta, useBetaFeatures } from '@/lib/beta';
 import { noteRoute, useFeedbackFlush } from '@/lib/feedback';
-import { trackError, useJourney } from '@/lib/journey';
+import { flushJourney, trackError, useJourney } from '@/lib/journey';
 import { loadOfflineIndex } from '@/lib/offline-islands'; // offline-islands
 import { type GuideStep, guideStartHome, useGuideStep } from '@/lib/guide';
 import { useDir, useT } from '@/lib/i18n';
@@ -84,7 +84,10 @@ function LevelUpHost() {
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> | void }) {
   const { t } = useT();
   // journey: the error screen is where this person is stuck.
-  useEffect(() => trackError('render', (error?.name ?? 'Error').slice(0, 40)), [error]);
+  useEffect(() => {
+    trackError('render', (error?.name ?? 'Error').slice(0, 40));
+    flushJourney();
+  }, [error]);
   return (
     <View style={centerStyles.root}>
       <Text style={centerStyles.title}>{t('error.title')}</Text>
