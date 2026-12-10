@@ -54,7 +54,7 @@ def test_unclear_transcript_is_not_understood_and_free(monkeypatch, result):
     _run_charged(dev, island_id, wav)
     island = store.get_island(island_id)
     assert island["status"] == "failed" and island["error_code"] == "not_understood"
-    assert store.count_builds_today(dev, "create") == 0
+    assert store.count_builds_today(dev, "create") == 1  # user fault: energy back, slot kept
 
 
 @pytest.mark.parametrize("reply,code", [
@@ -73,7 +73,7 @@ def test_generation_failure_and_unclear_speech_are_distinct(monkeypatch, reply, 
     assert island["error_code"] == code
     assert island["transcript"] == "きのう公園へ行きました"
     assert wav.is_file()
-    assert store.count_builds_today(dev, "create") == 0
+    assert store.count_builds_today(dev, "create") == (1 if code == "not_understood" else 0)
 
 
 def test_clear_speech_passes_the_check():

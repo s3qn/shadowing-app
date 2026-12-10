@@ -8003,6 +8003,16 @@
        ],
        "title": "Authorization"
       }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-device",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Device",
+       "type": "string"
+      }
      }
     ],
     "requestBody": {

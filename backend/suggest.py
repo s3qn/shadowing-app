@@ -18,6 +18,8 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
 from pydantic import BaseModel
 
+import config
+import ratelimit
 from store import DB_PATH
 
 log = logging.getLogger("shadow")
@@ -81,8 +83,12 @@ async def suggest_feature(
     body: SuggestBody,
     background: BackgroundTasks,
     authorization: str | None = Header(None),
+    x_shadow_device: str = Header(""),
 ) -> dict:
     _require_token(authorization)
+    ratelimit.check(
+        "suggest", x_shadow_device if isinstance(x_shadow_device, str) else "", config.SUGGEST_PER_HOUR, 3600
+    )
     text = body.text.strip()
     if not text:
         raise HTTPException(400, "empty suggestion")

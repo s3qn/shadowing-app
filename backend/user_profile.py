@@ -5,11 +5,12 @@ LOWER(username) is the arbiter for races: set_username writes and maps the
 IntegrityError to UsernameTaken, it never checks first.
 """
 
+import functools
 import os
 import re
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import dbconn
@@ -18,19 +19,75 @@ DATA_DIR = Path(os.getenv("SHADOW_DATA_DIR", Path(__file__).parent / "data"))
 DB_PATH = DATA_DIR / "profile.db"
 
 USERNAME_RE = re.compile(r"^[a-z0-9_]{3,20}$")
-RESERVED = frozenset(
-    {
-        "admin",
-        "support",
-        "moderator",
-        "kageneko",
-        "shadow",
-        "shadowing",
-        "staff",
-        "null",
-        "everyone",
-    }
+_LEET = str.maketrans("013457@$", "oieatsas")
+_RESERVED_BASE = (
+    "admin", "support", "moderator", "kageneko", "shadow", "shadowing", "staff",
+    "null", "everyone", "echotail", "echo", "sean", "owner", "official", "root",
+    "system", "mod", "help", "team", "anthropic", "apple", "google", "paypal",
 )
+# Only brand and role names also block with digit or underscore affixes
+# (support1, 12admin). Common words (sean, team, apple) block on exact match.
+_AFFIX_RESERVED = frozenset((
+    "admin", "support", "moderator", "kageneko", "shadow", "shadowing",
+    "echotail", "staff", "official", "anthropic",
+))
+_RESERVED_VARIANTS = ("_team", "_official", "_support", "_admin", "_staff", "_mod")
+RESERVED = frozenset(
+    _RESERVED_BASE
+    + tuple(b + v for b in ("kageneko", "echotail", "shadow") for v in _RESERVED_VARIANTS)
+)
+DENYLIST_PATH = Path(__file__).parent / "handle_denylist.txt"
+
+
+def _fold(n: str) -> str:
+    """Lowercase, undo common leetspeak, drop underscores."""
+    return n.lower().translate(_LEET).replace("_", "")
+
+
+def _collapse(s: str) -> str:
+    return re.sub(r"(.)\1+", r"\1", s)
+
+
+@functools.cache
+def _denylist() -> tuple[tuple[str, ...], frozenset[str]]:
+    sub: list[str] = []
+    exact: set[str] = set()
+    cur = sub
+    for line in DENYLIST_PATH.read_text().splitlines():
+        w = line.strip().lower()
+        if not w:
+            continue
+        if w == "[substring]":
+            cur = sub
+        elif w == "[exact]":
+            cur = None
+        elif cur is None:
+            exact.add(w)
+        else:
+            cur.append(w)
+    return tuple(sub), frozenset(exact)
+
+
+@functools.cache
+def _reserved_folded() -> frozenset[str]:
+    return frozenset(_fold(r) for r in RESERVED)
+
+
+def _blocked(n: str) -> bool:
+    """True when the handle is reserved, imitates a reserved one, or is on the denylist."""
+    folded = _fold(n)
+    reserved = _reserved_folded()
+    if n.translate(_LEET) in reserved or (folded in _AFFIX_RESERVED):
+        return True
+    # Reserved name plus only digits or underscores on either side (support1, 12admin).
+    bare = _fold(n.strip("_0123456789"))
+    if bare in _AFFIX_RESERVED:
+        return True
+    sub, exact = _denylist()
+    collapsed = _collapse(folded)
+    if folded in exact or collapsed in exact:
+        return True
+    return any(w in folded or w in collapsed for w in sub)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profiles (
@@ -82,6 +139,19 @@ class UsernameInvalid(ValueError):
     pass
 
 
+class UsernameCooldown(ValueError):
+    def __init__(self, retry_after_days: int):
+        super().__init__(retry_after_days)
+        self.retry_after_days = retry_after_days
+
+
+def _cooldown_days() -> float:
+    try:
+        return max(0.0, float(os.getenv("SHADOW_USERNAME_COOLDOWN_DAYS", "7")))
+    except ValueError:
+        return 7.0
+
+
 class UsernameTaken(ValueError):
     pass
 
@@ -107,7 +177,7 @@ def init() -> None:
 def normalize(name: str) -> str | None:
     """The stored form of `name`, or None when it is not a valid handle."""
     n = (name or "").strip().lower()
-    if not USERNAME_RE.match(n) or n in RESERVED:
+    if not USERNAME_RE.match(n) or n in RESERVED or _blocked(n):
         return None
     return n
 
@@ -165,9 +235,21 @@ def set_username(owner: str, name: str) -> str:
     try:
         with conn:
             exists = conn.execute(
-                "SELECT 1 FROM profiles WHERE owner=?", (owner,)
+                "SELECT username, updated_at FROM profiles WHERE owner=?", (owner,)
             ).fetchone()
             if exists:
+                if exists["username"] == n:
+                    return n
+                days = _cooldown_days()
+                if days > 0:
+                    try:
+                        last = datetime.fromisoformat(exists["updated_at"])
+                    except (TypeError, ValueError):
+                        last = None
+                    if last is not None:
+                        left = last + timedelta(days=days) - datetime.now(timezone.utc)
+                        if left.total_seconds() > 0:
+                            raise UsernameCooldown(max(1, -(-int(left.total_seconds()) // 86400)))
                 conn.execute(
                     "UPDATE profiles SET username=?, updated_at=? WHERE owner=?",
                     (n, now, owner),

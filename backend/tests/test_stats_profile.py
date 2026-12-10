@@ -63,7 +63,8 @@ def _serial(owner: str) -> int:
     return user_profile.lookup(user_profile.get_username(owner))["serial"]
 
 
-def test_serials_increment_survive_rename_and_deletes():
+def test_serials_increment_survive_rename_and_deletes(monkeypatch):
+    monkeypatch.setenv("SHADOW_USERNAME_COOLDOWN_DAYS", "0")
     a, b, c = (f"user_{_id()}" for _ in range(3))
     user_profile.set_username(a, "first_cat")
     user_profile.set_username(b, "second_cat")

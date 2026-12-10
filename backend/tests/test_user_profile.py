@@ -40,7 +40,8 @@ def test_case_insensitive_unique():
         up.set_username(B, "cat_one")
 
 
-def test_resave_and_rename():
+def test_resave_and_rename(monkeypatch):
+    monkeypatch.setenv("SHADOW_USERNAME_COOLDOWN_DAYS", "0")
     up.set_username(A, "cat_one")
     assert up.set_username(A, "CAT_ONE") == "cat_one"
     assert up.set_username(A, "cat_two") == "cat_two"

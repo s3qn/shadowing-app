@@ -87,6 +87,12 @@ def _set_free(conn: sqlite3.Connection, device: str, balance: int) -> None:
     )
 
 
+def energy_has_welcome(device: str, note: str = "welcome") -> bool:
+    return store.connect().execute(
+        "SELECT 1 FROM energy_grants WHERE target_device=? AND note=?", (device, note)
+    ).fetchone() is not None
+
+
 def energy_welcome(device: str, amount: int, note: str = "welcome") -> bool:
     """Writes the one-time welcome grant for `device`, once ever: the insert
     and the check are one statement, so a retry or a second worker cannot

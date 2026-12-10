@@ -22,6 +22,9 @@ SRT_MAX_BYTES = 2 * 1024 * 1024
 SLICE_RATE = 24000  # aec.SR: VOICEVOX's rate, which the take cleaner and slicer assume
 
 # --- say-it ---
+IP_BUILDS_PER_HOUR = int(os.getenv("SHADOW_IP_BUILDS_PER_HOUR", "30"))
+SUGGEST_PER_HOUR = int(os.getenv("SHADOW_SUGGEST_PER_HOUR", "5"))
+IP_WELCOMES_PER_DAY = int(os.getenv("SHADOW_IP_WELCOMES_PER_DAY", "10"))
 DAILY_SAYS = int(os.getenv("SHADOW_DAILY_SAYS", "40"))
 
 # Characters stripped from the ends of a word before it is looked up or matched.

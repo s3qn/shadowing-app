@@ -20,6 +20,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Header, HTTPException, UploadFile
 
+import ratelimit
 import store
 from suggest import _require_token
 
@@ -35,8 +36,7 @@ RATE_LIMIT = 20
 RATE_WINDOW_S = 3600
 KINDS = {"bug": "bugs", "suggestion": "suggestions"}
 
-_hits: dict[str, list[float]] = {}
-_hits_lock = threading.Lock()
+_hits = ratelimit._hits  # tests clear it
 
 
 def feedback_dir() -> Path:
@@ -70,14 +70,9 @@ def sniff_voice(data: bytes) -> str | None:
 
 
 def _rate_check(user: str) -> None:
-    now = time.time()
-    with _hits_lock:
-        recent = [t for t in _hits.get(user, []) if now - t < RATE_WINDOW_S]
-        if len(recent) >= RATE_LIMIT:
-            _hits[user] = recent
-            raise HTTPException(429, "too many reports, try again later")
-        recent.append(now)
-        _hits[user] = recent
+    ratelimit.check(
+        "feedback", user, RATE_LIMIT, RATE_WINDOW_S, "too many reports, try again later"
+    )
 
 
 async def _read_capped(f: UploadFile, limit: int) -> bytes:

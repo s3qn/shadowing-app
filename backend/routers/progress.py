@@ -151,6 +151,10 @@ async def username_set(
         raise HTTPException(400, {"code": "username_invalid"})
     except user_profile.UsernameTaken:
         raise HTTPException(409, {"code": "username_taken"})
+    except user_profile.UsernameCooldown as e:
+        raise HTTPException(
+            429, {"code": "username_cooldown", "retry_after_days": e.retry_after_days}
+        )
     return {"username": name}
 
 

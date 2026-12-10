@@ -12,6 +12,7 @@ from typing import NamedTuple
 from fastapi import HTTPException
 
 import accounts
+import ratelimit
 import config
 import energy
 import guardrails  # --- ai-guardrails ---
@@ -183,10 +184,31 @@ class BuildSlot(NamedTuple):
     charge_id: int | None = None
 
 
-def _refund_build_slot(device: str, slot: BuildSlot | None) -> None:
+# Failures caused by the user's own input: the energy comes back, the slot
+# stays spent, so a loop of garbage uploads ends at the daily cap. Unknown or
+# empty codes are server-side and refund in full.
+USER_FAULT_CODES = frozenset({
+    "not_understood", "transcribe_empty", "audio_undecodable",
+    "media_undecodable", "media_no_audio", "no_line_cut",
+})
+
+
+def _refund_build_slot(device: str, slot: BuildSlot | None, keep_slot: bool = False) -> None:
     if slot is not None:
         energy.refund(device, slot.charge_id)
-        store.remove_build(device, slot.id)
+        if not keep_slot:
+            store.remove_build(device, slot.id)
+
+
+def _check_ip_builds() -> None:
+    ratelimit.check(
+        "build", ratelimit.client_ip.get(), config.IP_BUILDS_PER_HOUR, 3600,
+        {"code": "ip_limit"},
+    )
+
+
+def _give_back_ip_build() -> None:
+    ratelimit.give_back("build", ratelimit.client_ip.get())
 
 
 def _refunding(job, island_id: str, device: str, slot: BuildSlot | None):
@@ -199,7 +221,8 @@ def _refunding(job, island_id: str, device: str, slot: BuildSlot | None):
             if slot is not None:
                 island = await asyncio.to_thread(store.get_island, island_id)
                 if island is not None and island["status"] == "failed" and not island["lines"]:
-                    await asyncio.to_thread(_refund_build_slot, device, slot)
+                    fault = (island.get("error_code") or "") in USER_FAULT_CODES
+                    await asyncio.to_thread(_refund_build_slot, device, slot, fault)
     return run
 
 
@@ -222,11 +245,17 @@ def _take_build_slot(device: str, kind: str, charge: str = "") -> BuildSlot | No
             429, {"code": "daily_limit", "limit": limit, "kind": kind}
         )
     guardrails.check_budget(device)  # --- ai-guardrails ---
-    charge_id = energy.charge(device, charge, False) if charge else None
+    _check_ip_builds()
+    try:
+        charge_id = energy.charge(device, charge, False) if charge else None
+    except Exception:
+        _give_back_ip_build()  # a 402 must not spend an IP slot
+        raise
     try:
         return BuildSlot(store.log_build(device, kind), charge_id)
     except Exception:
         energy.refund(device, charge_id)
+        _give_back_ip_build()
         raise
 
 
@@ -241,4 +270,5 @@ def _take_say_slot(device: str) -> BuildSlot | None:
     guardrails.check_switch("say")
     if store.count_builds_today(device, "say") >= config.DAILY_SAYS:
         raise HTTPException(429, {"code": "daily_limit", "limit": config.DAILY_SAYS, "kind": "say"})
+    _check_ip_builds()
     return BuildSlot(store.log_build(device, "say"))

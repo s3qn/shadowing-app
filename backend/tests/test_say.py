@@ -371,7 +371,7 @@ def test_silence_is_not_understood_before_the_llm_and_free(pipeline, monkeypatch
     assert island["status"] == "failed"
     assert island["error_code"] == "not_understood"
     assert island["lines"] == []
-    assert store.count_builds_today(dev, "say") == 0
+    assert store.count_builds_today(dev, "say") == 1  # user fault keeps the slot
 
 
 def test_empty_vad_transcript_is_not_understood_not_transcribe_empty(pipeline, monkeypatch):

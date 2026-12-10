@@ -23,6 +23,8 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
+import config
+import ratelimit
 import store_energy
 import suggest
 
@@ -75,6 +77,13 @@ def _balances(device: str) -> tuple[int, int]:
 
 def _welcome(device: str) -> None:
     if WELCOME_GRANT > 0:
+        if store_energy.energy_has_welcome(device):
+            return
+        if not ratelimit.allow(
+            "welcome", ratelimit.client_ip.get(), config.IP_WELCOMES_PER_DAY, 86400
+        ):
+            log.warning("welcome grant skipped: too many new accounts from one IP")
+            return
         store_energy.energy_welcome(device, WELCOME_GRANT)
 
 

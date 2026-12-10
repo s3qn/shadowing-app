@@ -16,6 +16,7 @@ import config
 import dependencies
 import dev_upload
 import guardrails  # --- ai-guardrails ---
+import ratelimit
 
 
 class RedactAccessLog(logging.Filter):
@@ -79,6 +80,7 @@ class DeviceGuard:
             await self.app(scope, receive, send)
             return
         headers = dict(scope["headers"])
+        ratelimit.client_ip.set(ratelimit.resolve_ip(scope))
         query = parse_qs(scope["query_string"].decode("latin-1"))
         device = headers.get(b"x-shadow-device", b"").decode("latin-1")
         if not device:
