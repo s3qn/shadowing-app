@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Echo Tail: try one shadowing loop</title>
+  <meta name="description" content="Listen to a line, say it back, and compare. No sign-up.">
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1>Echo Tail</h1>
+      <p class="sub">Try one shadowing loop. No sign-up, nothing leaves your browser.</p>
+    </header>
+
+    <nav class="langs" id="langs" aria-label="Language"></nav>
+
+    <section class="card" aria-live="polite">
+      <div class="counter">
+        <button class="nav" id="prev" aria-label="Previous line">‹</button>
+        <span id="count">1 / 8</span>
+        <button class="nav" id="next" aria-label="Next line">›</button>
+      </div>
+      <p class="line" id="line"></p>
+      <p class="gloss" id="gloss"></p>
+      <div class="sweep"><div id="sweep"></div></div>
+    </section>
+
+    <ol class="steps">
+      <li>
+        <button class="step listen" id="listen"><span class="dot">1</span><span>Listen</span></button>
+      </li>
+      <li>
+        <button class="step speak" id="record"><span class="dot">2</span><span id="recordLabel">Say it</span></button>
+      </li>
+      <li>
+        <button class="step along" id="compare" disabled><span class="dot">3</span><span>Compare</span></button>
+      </li>
+    </ol>
+
+    <div class="speed" role="group" aria-label="Speed">
+      <button data-speed="0.75">0.75×</button>
+      <button data-speed="1" class="on">1×</button>
+    </div>
+
+    <p class="hint" id="hint">Tap Listen, then say the line back the same way.</p>
+
+    <section class="compare" id="comparePanel" hidden>
+      <canvas id="wave" width="640" height="200"></canvas>
+      <div class="legend"><span class="k listen">Model</span><span class="k speak">You</span></div>
+      <p class="timing" id="timing"></p>
+      <div class="replay">
+        <button id="playModel">Model</button>
+        <button id="playMe">You</button>
+        <button id="playBoth">Model, then you</button>
+      </div>
+    </section>
+
+    <footer class="cta">
+      <p>The app does this for whole stories, at your level, with word-by-word feedback.</p>
+      <a href="https://apps.apple.com/app/id6822075334" rel="noopener">Get Echo Tail on the App Store</a>
+    </footer>
+  </main>
+  <script src="demo.js"></script>
+</body>
+</html>
