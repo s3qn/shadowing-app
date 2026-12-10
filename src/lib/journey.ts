@@ -155,8 +155,9 @@ async function send(): Promise<void> {
         clearTimeout(timer);
         controller = null;
       }
-      // A 4xx will never pass: drop it rather than retry forever.
-      if (!res.ok && res.status >= 500) break;
+      // Kept for later: a server error, a rate limit, or a token that is still
+      // refreshing (401/403). A malformed batch (other 4xx) never passes: dropped.
+      if (!res.ok && (res.status >= 500 || [401, 403, 429].includes(res.status))) break;
       // By identity: a background trim or a reset may have moved or removed it meanwhile.
       next.events = next.events.slice(100);
       const at = pending.indexOf(next);
