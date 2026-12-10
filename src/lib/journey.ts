@@ -187,11 +187,19 @@ export function startJourney(): () => void {
   const sub = AppState.addEventListener('change', (state) => {
     if (state === 'active') {
       if (backgroundAt && Date.now() - backgroundAt > SESSION_GAP_MS) newSession();
+      else if (backgroundAt) {
+        // A short trip away keeps the session; the screen in front counts again from now.
+        const shown = overlay || route;
+        if (shown) push('screen', shown);
+      }
       backgroundAt = 0;
     } else if (state === 'background' && !backgroundAt) {
       backgroundAt = Date.now();
       push('session_end', 'background');
-      void flush().then(persist);
+      // Saved before the upload, so a suspend mid-send loses nothing; the server ignores a resend.
+      void persist()
+        .then(flush)
+        .then(persist);
     }
   });
   return () => {

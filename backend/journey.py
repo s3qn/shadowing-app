@@ -48,6 +48,9 @@ MAX_BATCH = 100
 # Per install per UTC day. A normal day is a few hundred; this stops a loop
 # or a hostile client from filling the disk.
 DAILY_CAP = 3000
+# Over the whole server per UTC day. Ingest works before sign-in, so a client
+# that makes up a new install id per batch still cannot fill the disk.
+SERVER_DAILY_CAP = 300_000
 # A session with no event for this long has ended, even without a session_end.
 SESSION_GAP_S = 30 * 60
 # An install with no event for this long has left; its last screen is where.
@@ -194,8 +197,10 @@ def _take(install: str, n: int) -> int:
             _count_day[0] = today
             _counts.clear()
         used = _counts.get(install, 0)
-        ok = max(0, min(n, DAILY_CAP - used))
+        total = _counts.get("", 0)
+        ok = max(0, min(n, DAILY_CAP - used, SERVER_DAILY_CAP - total))
         _counts[install] = used + ok
+        _counts[""] = total + ok
         return ok
 
 
@@ -333,7 +338,7 @@ def overview(days: int = 30) -> dict:
     installs = _by_install(_all_events(days))
     reached = [0] * len(FUNNEL)
     screens: dict[str, dict] = {}
-    errors: dict[tuple[str, str], dict] = {}
+    errors: dict[tuple[str, str, str], dict] = {}
     gone_on: dict[str, int] = {}
     users = []
     owners = {evs[-1]["owner"] for evs in installs.values()}
@@ -354,18 +359,15 @@ def overview(days: int = 30) -> dict:
             if visits:
                 screens[visits[-1]["name"]]["exits"] += 1
                 last_screen = visits[-1]["name"]
-        for e in evs:
-            if e["kind"] == "error":
-                row = errors.setdefault((e["name"], e["detail"]), {"count": 0, "installs": set(), "screen": ""})
-                row["count"] += 1
-                row["installs"].add(install)
-        # The screen an error happened on: the last screen view before it.
+        # Errors grouped by the screen they happened on: the last screen view before each.
         current = ""
         for e in evs:
             if e["kind"] == "screen":
                 current = e["name"]
             elif e["kind"] == "error":
-                errors[(e["name"], e["detail"])]["screen"] = current
+                row = errors.setdefault((e["name"], e["detail"], current), {"count": 0, "installs": set()})
+                row["count"] += 1
+                row["installs"].add(install)
         last = evs[-1]
         idle = (now - _parse(last["at"])).total_seconds()
         gone = idle > GONE_AFTER_S
@@ -404,7 +406,7 @@ def overview(days: int = 30) -> dict:
     screen_rows.sort(key=lambda r: (r["gone"], r["exits"], r["views"]), reverse=True)
     error_rows = [
         {"name": k[0], "detail": k[1], "count": v["count"], "installs": len(v["installs"]),
-         "screen": screen_info(v["screen"]) if v["screen"] else None}
+         "screen": screen_info(k[2]) if k[2] else None}
         for k, v in errors.items()
     ]
     error_rows.sort(key=lambda r: (r["installs"], r["count"]), reverse=True)

@@ -128,7 +128,11 @@ class DeviceGuard:
             kept.append((b"x-shadow-device", principal.encode()))
             scope["headers"] = kept
         # --- end sign-in ---
-        elif REQUIRE_SIGNIN:
+        elif REQUIRE_SIGNIN and not (
+            # Journey events start at Welcome, before sign-in exists; the
+            # route still needs the bearer token and a well-formed device id.
+            scope["path"] == "/shadow/journey" and dependencies.DEVICE_ID_RE.match(device)
+        ):
             response = JSONResponse({"detail": "sign-in required"}, status_code=401)
             await response(scope, receive, send)
             return

@@ -155,3 +155,30 @@ def test_dashboard_key(monkeypatch):
     assert u.status_code == 200 and u.json()["sessions"][0]["screens"][-1]["name"] == "/onboarding#mic"
     assert c.get(journey.DASH + "/screens/home.jpg").status_code == 200
     assert c.get(journey.DASH + "/screens/..%2Fjourney.html").status_code == 404
+
+
+def test_errors_on_different_screens_stay_apart():
+    journey.record("dev-a", _batch(INSTALL, "sessA00001", [
+        (0, "screen", "/", ""), (1, "error", "api", "500 /shadow/x"),
+        (2, "screen", "/settings", ""), (3, "error", "api", "500 /shadow/x"),
+    ]))
+    rows = journey.overview(30)["errors"]
+    assert sorted(r["screen"]["name"] for r in rows) == ["/", "/settings"]
+
+
+def test_server_wide_cap(monkeypatch):
+    monkeypatch.setattr(journey, "SERVER_DAILY_CAP", 2)
+    other = "cccc3333-0000-4000-8000-000000000003"
+    assert journey.record("dev-a", _batch(INSTALL, "sessA00001", [(0, "screen", "/", "")])) == 1
+    assert journey.record("dev-c", _batch(other, "sessC00001", [(0, "screen", "/", ""), (1, "screen", "/x", "")])) == 1
+
+
+def test_post_works_before_sign_in_when_sign_in_is_required(monkeypatch):
+    monkeypatch.setattr(middleware, "REQUIRE_SIGNIN", True)
+    c = TestClient(main.app)
+    body = {"install": INSTALL, "session": "sess000001", "events": [
+        {"seq": 0, "kind": "screen", "name": "/onboarding#welcome", "t": _ms(journey._now())}]}
+    assert c.post("/shadow/journey", json=body, headers=H).status_code == 200
+    # Only this route: everything else still needs a signed-in user.
+    assert c.get("/shadow/progress", headers=H).status_code == 401
+    assert c.post("/shadow/journey", json=body, headers={**H, "X-Shadow-Device": "nope"}).status_code == 401
