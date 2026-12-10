@@ -145,9 +145,8 @@ async def _bigger_thread_pool() -> None:
     size = _thread_pool_size()
     asyncio.get_running_loop().set_default_executor(
         ThreadPoolExecutor(max_workers=size, thread_name_prefix="shadow-io"))
-    log.info("thread pool: %d threads; whisper: %d workers x %d threads, queue guard at %d",
-             size, transcribe.WHISPER_WORKERS, transcribe.WHISPER_THREADS,
-             transcribe.WHISPER_WORKERS * transcribe.QUEUE_PER_WORKER)
+    log.info("thread pool: %d threads; whisper: %d workers x %d threads, take guard at %.0f s wait",
+             size, transcribe.WHISPER_WORKERS, transcribe.WHISPER_THREADS, transcribe.MAX_WAIT_S)
 
 
 @app.on_event("startup")

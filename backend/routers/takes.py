@@ -330,11 +330,12 @@ def _bl51_total(score: dict, analysis: dict, take_path: Path, line_text: str, la
             out.update(total=None, parts={"content": None, "timing": None, "pitch": None},
                        heard="", totalNote=out["note"])
             return out
-        # A full whisper queue would hold the score for minutes: score timing
+        # A long whisper queue would hold the score for minutes: score timing
         # and pitch now, the same blend as a take with echo left in it.
         skipped = not echo_left and transcribe.busy()
         if skipped:
-            log.warning("take content check skipped: %d whisper calls in line", transcribe.inflight())
+            log.warning("take content check skipped: %d whisper calls in line, ~%.0f s wait",
+                        transcribe.inflight(), transcribe.expected_wait_s())
         heard = ({"ok": False} if echo_left or skipped
                  else transcribe.transcribe(take_path, language=language, fast=True))
         content = None

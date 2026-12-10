@@ -1,8 +1,9 @@
 """Launch capacity: the whisper pool size (env first, then cores and RAM),
-the queue guard that scores a take without whisper when the line is long,
+the time-based guard that scores a take without whisper when the wait is long,
 and the asyncio thread pool size. No whisper model is loaded."""
 
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -20,8 +21,10 @@ LINE = "おはようございます"
     (1, 16000, 1),
     (2, 16000, 1),
     (32, 64000, transcribe.MAX_DEFAULT_WORKERS),
-    (8, 3500, 1),    # little RAM over the reserve: one worker
-    (8, 3600, 2),
+    (8, 3700, 1),    # little RAM over the reserve: one worker
+    (8, 4800, 2),
+    (8, 5599, 2),
+    (8, 6400, 4),
     (8, 1000, 1),    # under the reserve still gives one, never zero
     (8, None, 4),    # no /proc/meminfo: cores alone
 ])
@@ -71,18 +74,32 @@ def test_model_is_built_with_the_pool_size(monkeypatch):
 
 # ---- queue guard ----
 
-def test_busy_trips_at_queue_per_worker(monkeypatch):
-    monkeypatch.setattr(transcribe, "WHISPER_WORKERS", 2)
-    monkeypatch.setattr(transcribe, "QUEUE_PER_WORKER", 3)
-    monkeypatch.setattr(transcribe, "_INFLIGHT", 5)
+def _queue(monkeypatch, workers, running, waiting, service_s, max_wait=45.0):
+    monkeypatch.setattr(transcribe, "WHISPER_WORKERS", workers)
+    monkeypatch.setattr(transcribe, "_RUNNING", running)
+    monkeypatch.setattr(transcribe, "_WAITING", waiting)
+    monkeypatch.setattr(transcribe, "_SERVICE_S", service_s)
+    monkeypatch.setattr(transcribe, "MAX_WAIT_S", max_wait)
+
+
+def test_no_wait_while_a_worker_is_free(monkeypatch):
+    _queue(monkeypatch, 4, 3, 0, 60.0)
+    assert transcribe.expected_wait_s() == 0 and transcribe.busy() is False
+
+
+def test_busy_is_about_time_not_depth(monkeypatch):
+    # 12 in line at 3 s a call: (12 + 1) / 4 x 3 = 9.75 s, so the take waits.
+    # The old count guard (3 per worker) skipped exactly this case.
+    _queue(monkeypatch, 4, 4, 12, 3.0)
+    assert transcribe.expected_wait_s() == pytest.approx(9.75)
     assert transcribe.busy() is False
-    monkeypatch.setattr(transcribe, "_INFLIGHT", 6)
+    # The same line at 15 s a call is ~49 s: skip the content check.
+    _queue(monkeypatch, 4, 4, 12, 15.0)
     assert transcribe.busy() is True
 
 
 def test_guard_off_at_zero(monkeypatch):
-    monkeypatch.setattr(transcribe, "QUEUE_PER_WORKER", 0)
-    monkeypatch.setattr(transcribe, "_INFLIGHT", 999)
+    _queue(monkeypatch, 1, 1, 999, 20.0, max_wait=0)
     assert transcribe.busy() is False
 
 
@@ -100,25 +117,47 @@ class _BlockingModel:
         return iter([]), type("Info", (), {"language": "ja"})()
 
 
-def test_inflight_counts_running_calls_and_drops_back(monkeypatch, tmp_path):
+def test_the_gate_counts_waiting_and_running_calls(monkeypatch, tmp_path):
     audio = tmp_path / "a.wav"
     audio.write_bytes(b"RIFF")
     model = _BlockingModel()
     monkeypatch.setattr(transcribe, "_get_model", lambda *a: model)
-    monkeypatch.setattr(transcribe, "_INFLIGHT", 0)
-    threads = [threading.Thread(target=transcribe.transcribe, args=(audio,)) for _ in range(3)]
+    monkeypatch.setattr(transcribe, "_GATE", threading.BoundedSemaphore(2))
+    monkeypatch.setattr(transcribe, "WHISPER_WORKERS", 2)
+    monkeypatch.setattr(transcribe, "_RUNNING", 0)
+    monkeypatch.setattr(transcribe, "_WAITING", 0)
+    threads = [threading.Thread(target=transcribe.transcribe, args=(audio,)) for _ in range(5)]
     for t in threads:
         t.start()
-    for _ in threads:
+    for _ in range(2):
         assert model.started.acquire(timeout=5)
-    assert transcribe.inflight() == 3
+    deadline = time.monotonic() + 5
+    while transcribe._WAITING < 3 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert (transcribe._RUNNING, transcribe._WAITING) == (2, 3)
+    assert transcribe.expected_wait_s() > 0
     model.release.set()
     for t in threads:
         t.join(5)
     assert transcribe.inflight() == 0
 
 
-def test_inflight_drops_back_after_a_crash_or_missing_file(monkeypatch, tmp_path):
+def test_the_hold_time_feeds_the_average_capped(monkeypatch, tmp_path):
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"RIFF")
+    clock = iter([0.0, 100.0] + [100.0] * 20)
+    model = _BlockingModel()
+    model.release.set()
+    monkeypatch.setattr(transcribe, "_get_model", lambda *a: model)
+    monkeypatch.setattr(transcribe, "_SERVICE_S", 4.0)
+    monkeypatch.setattr(transcribe.time, "monotonic", lambda: next(clock))
+    with transcribe._worker_slot():
+        pass
+    # A 100 s hold counts as 20 s: 4 + 0.2 x (20 - 4).
+    assert transcribe._SERVICE_S == pytest.approx(7.2)
+
+
+def test_the_gate_lets_go_after_a_crash(monkeypatch, tmp_path):
     class Broken:
         def transcribe(self, *a, **k):
             raise RuntimeError("model")
@@ -126,9 +165,11 @@ def test_inflight_drops_back_after_a_crash_or_missing_file(monkeypatch, tmp_path
     audio = tmp_path / "a.wav"
     audio.write_bytes(b"RIFF")
     monkeypatch.setattr(transcribe, "_get_model", lambda *a: Broken())
-    monkeypatch.setattr(transcribe, "_INFLIGHT", 0)
+    monkeypatch.setattr(transcribe, "_GATE", threading.BoundedSemaphore(1))
+    monkeypatch.setattr(transcribe, "_RUNNING", 0)
+    monkeypatch.setattr(transcribe, "_WAITING", 0)
     assert transcribe.transcribe(audio)["ok"] is False
-    assert transcribe.transcribe(tmp_path / "missing.wav")["ok"] is False
+    assert transcribe.transcribe(audio)["ok"] is False  # would hang if the slot leaked
     assert transcribe.inflight() == 0
 
 
