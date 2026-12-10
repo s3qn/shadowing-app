@@ -185,9 +185,6 @@ export const en = {
   'settings.onboarding.micTitle': 'Echo Tail listens to you',
   'settings.onboarding.micLine':
     'Your voice is compared with the native voice so you can hear the difference. Nothing is shared.',
-  'settings.onboarding.allowMicrophone': 'Allow microphone',
-  'settings.onboarding.micError': 'Microphone access is off. Turn it on in Settings and try again.',
-  'settings.onboarding.notNow': 'Not now',
   'settings.onboarding.goalKicker': 'Daily goal',
   'settings.onboarding.goalTitle': 'How long a day?',
   'settings.onboarding.goalLine':

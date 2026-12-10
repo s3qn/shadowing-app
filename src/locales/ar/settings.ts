@@ -163,9 +163,6 @@ export const ar = {
   'settings.onboarding.micTitle': `${isolate('Echo Tail')} يستمع إليك`,
   'settings.onboarding.micLine':
     'يُقارَن صوتك بصوت الناطق الأصلي لتسمع الفرق. لا يُشارَك شيء.',
-  'settings.onboarding.allowMicrophone': 'السماح بالميكروفون',
-  'settings.onboarding.micError': 'الوصول إلى الميكروفون متوقف. فعّله من الإعدادات وأعد المحاولة.',
-  'settings.onboarding.notNow': 'ليس الآن',
   'settings.onboarding.goalKicker': 'الهدف اليومي',
   'settings.onboarding.goalTitle': 'كم من الوقت يوميًا؟',
   'settings.onboarding.goalLine':

@@ -161,9 +161,6 @@ export const ko = {
   'settings.onboarding.micTitle': 'Echo Tail이 내 목소리를 들어요',
   'settings.onboarding.micLine':
     '내 목소리를 원어민 목소리와 비교해서 차이를 들을 수 있어요. 아무것도 공유되지 않아요.',
-  'settings.onboarding.allowMicrophone': '마이크 허용',
-  'settings.onboarding.micError': '마이크 접근이 꺼져 있어요. 설정에서 켠 뒤 다시 시도해 주세요.',
-  'settings.onboarding.notNow': '나중에',
   'settings.onboarding.goalKicker': '하루 목표',
   'settings.onboarding.goalTitle': '하루에 얼마나 할까요?',
   'settings.onboarding.goalLine':

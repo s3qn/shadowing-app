@@ -1,7 +1,7 @@
 import { requestRecordingPermissionsAsync } from 'expo-audio';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,7 +15,6 @@ import { StepAction, StepCopy, StepFrame } from '@/components/onboarding/step-fr
 import { SignInStep, prefetchAppleAvailable } from '@/components/onboarding/sign-in-step';
 import { WelcomeStep } from '@/components/onboarding/welcome-step';
 import { PrismButton } from '@/components/prism';
-import { fonts } from '@/constants/fonts';
 import { Spacing, prism, tide, verb } from '@/constants/theme';
 import { getUsername } from '@/lib/api';
 import { hasSessionSync } from '@/lib/auth';
@@ -85,7 +84,6 @@ export default function OnboardingScreen() {
   const [learning, setLearning] = useState<LearningLanguage>(() => getSettingsSync().learningLanguage);
   const [understand, setUnderstand] = useState<UnderstoodLanguage>(() => getSettingsSync().understoodLanguage);
   const [goal, setGoal] = useState<DailyGoalMinutes>(() => getSettingsSync().dailyGoalMinutes);
-  const [micError, setMicError] = useState(false);
   const leaving = useRef(false);
 
   // The welcome's hand-off. Read once at mount: whether Get started leads to
@@ -181,18 +179,15 @@ export default function OnboardingScreen() {
     void finish();
   }
 
-  async function allowMic() {
-    const perm = await requestRecordingPermissionsAsync();
-    if (perm.granted) {
-      setMicError(false);
-      setStep(STEP_GOAL);
-    } else {
-      setMicError(true);
+  // App Review 5.1.1(iv): the message before the system prompt has one
+  // neutral button that always goes on to the prompt, and the flow moves on
+  // whatever the learner answers there. No "Not now", no Skip on this step.
+  async function continueToMicPrompt() {
+    try {
+      await requestRecordingPermissionsAsync();
+    } catch (err: unknown) {
+      console.warn('microphone permission request failed', err);
     }
-  }
-
-  function notNow() {
-    setMicError(false);
     setStep(STEP_GOAL);
   }
 
@@ -204,7 +199,7 @@ export default function OnboardingScreen() {
     <View style={styles.fill}>
       <OnboardingSky />
       <SafeAreaView edges={['bottom']} style={styles.flow}>
-        {step !== STEP_ACCOUNT && (step !== STEP_WELCOME || hasSessionSync()) ? (
+        {step !== STEP_ACCOUNT && step !== STEP_MIC && (step !== STEP_WELCOME || hasSessionSync()) ? (
           <PrismButton
             shape="pill"
             verb="tools"
@@ -280,22 +275,11 @@ export default function OnboardingScreen() {
         {step === STEP_MIC ? (
           <StepFrame
             footer={
-              <>
-                <StepAction
-                  verb="speak"
-                  label={t('settings.onboarding.allowMicrophone')}
-                  onPress={() => void allowMic()}
-                />
-                {micError ? <Text style={styles.error}>{t('settings.onboarding.micError')}</Text> : null}
-                <PrismButton
-                  shape="pill"
-                  verb="speak"
-                  flat
-                  press="light"
-                  label={t('settings.onboarding.notNow')}
-                  onPress={notNow}
-                />
-              </>
+              <StepAction
+                verb="speak"
+                label={t('settings.onboarding.continue')}
+                onPress={() => void continueToMicPrompt()}
+              />
             }>
             <View style={styles.micArt}>
               <MicArt />
@@ -355,11 +339,4 @@ const styles = StyleSheet.create({
   // bleeds back out of the frame's gutter to keep the rows where they were.
   pickerBleed: { flex: 1, marginHorizontal: -(Spacing.xl - Spacing.lg) },
   micArt: { alignItems: 'center' },
-  error: {
-    fontFamily: fonts.ui,
-    fontSize: 14,
-    color: tide.record,
-    textAlign: 'center',
-    maxWidth: 280,
-  },
 });
