@@ -50,7 +50,8 @@ export function lineAudioUrl(
 
 /** Deletes the signed-in account and its server data. */
 export async function deleteAccount(): Promise<void> {
-  await json<unknown>(await fetch(`${BASE}/account`, { method: 'DELETE', headers: headers() }));
+  // X-Shadow-Install: this phone's id, so its journey rows from before sign-in go too.
+  await json<unknown>(await fetch(`${BASE}/account`, { method: 'DELETE', headers: { ...headers(), 'X-Shadow-Install': deviceIdSync() } }));
 }
 
 // --- energy meter ---

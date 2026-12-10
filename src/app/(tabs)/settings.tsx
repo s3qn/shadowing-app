@@ -32,6 +32,7 @@ import {
   toIslandLanguage,
 } from '@/lib/settings';
 import { type EnableResult, enableStreakReminder, reconcileStreakReminder, scheduleTestReminder } from '@/lib/streak-reminder';
+import { resetJourney } from '@/lib/journey';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -73,6 +74,7 @@ export default function SettingsScreen() {
     });
     if (pick !== 1) return;
     try {
+      await resetJourney();
       await api.deleteAccount();
       await signOutLocal();
       router.push('/sign-in');

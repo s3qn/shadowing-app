@@ -20,6 +20,47 @@
     "title": "ApproveBody",
     "type": "object"
    },
+   "Batch": {
+    "properties": {
+     "app_version": {
+      "default": "",
+      "maxLength": 24,
+      "title": "App Version",
+      "type": "string"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/Event"
+      },
+      "maxItems": 100,
+      "title": "Events",
+      "type": "array"
+     },
+     "install": {
+      "maxLength": 64,
+      "title": "Install",
+      "type": "string"
+     },
+     "platform": {
+      "default": "",
+      "maxLength": 12,
+      "title": "Platform",
+      "type": "string"
+     },
+     "session": {
+      "maxLength": 40,
+      "title": "Session",
+      "type": "string"
+     }
+    },
+    "required": [
+     "install",
+     "session",
+     "events"
+    ],
+    "title": "Batch",
+    "type": "object"
+   },
    "BetaBody": {
     "properties": {
      "enabled": {
@@ -749,6 +790,44 @@
     "title": "DoneBody",
     "type": "object"
    },
+   "Event": {
+    "properties": {
+     "detail": {
+      "default": "",
+      "maxLength": 160,
+      "title": "Detail",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 80,
+      "title": "Name",
+      "type": "string"
+     },
+     "seq": {
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Seq",
+      "type": "integer"
+     },
+     "t": {
+      "minimum": 0.0,
+      "title": "T",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "seq",
+     "kind",
+     "name",
+     "t"
+    ],
+    "title": "Event",
+    "type": "object"
+   },
    "ExplainChatBody": {
     "properties": {
      "answer": {
@@ -1313,6 +1392,16 @@
       "schema": {
        "default": "",
        "title": "X-Shadow-Device",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-install",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Install",
        "type": "string"
       }
      }
@@ -5916,6 +6005,233 @@
      }
     },
     "summary": "Upload Video Audio"
+   }
+  },
+  "/shadow/journey": {
+   "post": {
+    "operationId": "journey_post_shadow_journey_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-device",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Device",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Batch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Journey Post Shadow Journey Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Journey Post"
+   }
+  },
+  "/shadow/journey/dash": {
+   "get": {
+    "operationId": "dash_page_shadow_journey_dash_get",
+    "responses": {
+     "200": {
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Dash Page"
+   }
+  },
+  "/shadow/journey/dash/data": {
+   "get": {
+    "operationId": "dash_data_shadow_journey_dash_data_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-journey-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Journey-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Dash Data Shadow Journey Dash Data Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dash Data"
+   }
+  },
+  "/shadow/journey/dash/screens/{picture}": {
+   "get": {
+    "description": "A reference picture of one of the app's own screens. No user data, so\nan <img> can load it without the key; the name must be one in SCREENS.",
+    "operationId": "dash_screen_shadow_journey_dash_screens__picture__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "picture",
+      "required": true,
+      "schema": {
+       "title": "Picture",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dash Screen"
+   }
+  },
+  "/shadow/journey/dash/user/{install}": {
+   "get": {
+    "operationId": "dash_user_shadow_journey_dash_user__install__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "install",
+      "required": true,
+      "schema": {
+       "title": "Install",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-journey-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Journey-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Dash User Shadow Journey Dash User  Install  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dash User"
    }
   },
   "/shadow/leaderboard": {

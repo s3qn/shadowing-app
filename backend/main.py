@@ -35,6 +35,7 @@ import dev_asr
 import dev_review
 import dev_transcripts
 import dev_upload
+import journey
 import energy
 import grammar
 import explain
@@ -126,6 +127,7 @@ app.include_router(review.router)
 app.include_router(repair_r.router)
 app.include_router(admin.router)
 app.include_router(referral_r.router)
+app.include_router(journey.router)
 
 
 def _thread_pool_size(cores: int | None = None) -> int:
@@ -160,6 +162,7 @@ def _startup() -> None:
     beta.init()
     review_deck.init()
     catch.init()
+    journey.init()
     dependencies._claim_owner()
     if os.getenv("SHADOW_ADMIN_DEVICE_OPTIONAL") == "1":
         if os.getenv("SHADOW_ENV", "dev") != "prod":
