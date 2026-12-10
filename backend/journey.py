@@ -139,6 +139,8 @@ CREATE INDEX IF NOT EXISTS events_at ON events (at);
 """
 
 _local = threading.local()
+_pruned_at = [0.0]
+PRUNE_EVERY_S = 3600
 _counts: dict[str, int] = {}
 _count_day = [""]
 _count_lock = threading.Lock()
@@ -156,6 +158,7 @@ def init() -> None:
 
 
 def prune(days: int = KEEP_DAYS) -> int:
+    _pruned_at[0] = time.monotonic()
     cut = _iso(_now() - timedelta(days=days))
     with connect() as conn:
         return conn.execute("DELETE FROM events WHERE at < ?", (cut,)).rowcount
@@ -229,6 +232,9 @@ def record(owner: str, batch: Batch) -> int:
         rows.append((owner, batch.install, batch.session, e.seq, e.kind, e.name, _clean_detail(e.detail),
                      _iso(at), _iso(now), batch.app_version[:24], batch.platform[:12]))
     rows = rows[: _take(batch.install, len(rows))]
+    # Retention holds on a server that runs for months without a restart.
+    if time.monotonic() - _pruned_at[0] > PRUNE_EVERY_S:
+        prune()
     if not rows:
         return 0
     with connect() as conn:
@@ -439,7 +445,8 @@ def timeline(install: str) -> dict:
     with connect() as conn:
         evs = [dict(r) for r in conn.execute(
             "SELECT owner, install, session, seq, kind, name, detail, at, app_version, platform "
-            "FROM events WHERE install = ? ORDER BY at, seq", (install,))]
+            "FROM events WHERE install = ? AND at >= ? ORDER BY at, seq",
+            (install, _iso(_now() - timedelta(days=KEEP_DAYS))))]
     if not evs:
         raise HTTPException(404, {"code": "no_such_install"})
     names = _names([evs[-1]["owner"]])

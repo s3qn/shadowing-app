@@ -182,3 +182,13 @@ def test_post_works_before_sign_in_when_sign_in_is_required(monkeypatch):
     # Only this route: everything else still needs a signed-in user.
     assert c.get("/shadow/progress", headers=H).status_code == 401
     assert c.post("/shadow/journey", json=body, headers={**H, "X-Shadow-Device": "nope"}).status_code == 401
+
+
+def test_ingest_prunes_expired_rows_without_a_restart(monkeypatch):
+    old = journey._now() - timedelta(days=journey.KEEP_DAYS - 1)
+    journey.record("dev-a", _batch(INSTALL, "sessA00001", [(0, "screen", "/", "")], start=old))
+    monkeypatch.setattr(journey, "KEEP_DAYS", 10)
+    monkeypatch.setattr(journey, "_pruned_at", [0.0])
+    journey.record("dev-a", _batch(INSTALL, "sessA00002", [(0, "screen", "/settings", "")]))
+    tl = journey.timeline(INSTALL)
+    assert [v["name"] for s in tl["sessions"] for v in s["screens"]] == ["/settings"]

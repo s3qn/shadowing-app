@@ -104,14 +104,14 @@ export function trackError(name: string, detail = ''): void {
   push('error', name, detail);
 }
 
-/** The request path of a failed call, without the host, the query or any id-like segment. */
+/** The request path of a failed call with only its first segment after
+ * /shadow kept: `/shadow/profile/*` for `/shadow/profile/alice`. Later
+ * segments can be a username or an id, so none of them is ever sent. */
 export function apiPath(url: string): string {
-  const path = url.replace(/^[a-z]+:\/\/[^/]+/i, '').split('?')[0] ?? '';
-  return path
-    .split('/')
-    .map((p) => (/\d/.test(p) && p.length > 6 ? ':id' : p))
-    .join('/')
-    .slice(0, 80);
+  const path = url.replace(/^[a-z]+:\/\/[^/]+/i, '').split(/[?#]/)[0] ?? '';
+  const parts = path.split('/').filter(Boolean);
+  const keep = parts[0] === 'shadow' ? 2 : 1;
+  return ('/' + [...parts.slice(0, keep), ...parts.slice(keep).map(() => '*')].join('/')).slice(0, 80);
 }
 
 async function flush(): Promise<void> {
