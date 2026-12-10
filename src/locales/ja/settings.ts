@@ -161,9 +161,6 @@ export const ja = {
   'settings.onboarding.micTitle': 'Echo Tailは声を聞き取ります',
   'settings.onboarding.micLine':
     '自分の声をネイティブの声と比べて、違いを聞き分けられます。何も共有されません。',
-  'settings.onboarding.allowMicrophone': 'マイクを許可',
-  'settings.onboarding.micError': 'マイクへのアクセスがオフです。設定でオンにして、もう一度お試しください。',
-  'settings.onboarding.notNow': '今はしない',
   'settings.onboarding.goalKicker': '1日の目標',
   'settings.onboarding.goalTitle': '1日どのくらい練習しますか？',
   'settings.onboarding.goalLine':

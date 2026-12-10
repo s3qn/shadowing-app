@@ -99,10 +99,16 @@ export function useIapReady(): boolean {
   return useSyncExternalStore(subscribeReady, iapReady, iapReady);
 }
 
-/** Whether the Support entry rows show: the store is ready, or any dev build (so the rows can be tested before the Paid Apps agreement is active). Release builds keep the `useIapReady()` gate. */
+/**
+ * Whether the Support entry rows show: on every iOS build that has StoreKit,
+ * and in any dev build. App Review 2.1(b): gating the rows on loaded products
+ * hid every way to the packs when StoreKit returned none, so the reviewer
+ * could not find them. The sheet asks for the products again when it opens
+ * and says so when the App Store does not answer.
+ */
 export function useSupportEntryVisible(): boolean {
   const ready = useIapReady();
-  return __DEV__ || ready;
+  return __DEV__ || store !== null || ready;
 }
 
 export function subscribeIap(l: (e: IapEvent) => void): () => void {
