@@ -30,8 +30,12 @@ def _load() -> dict:
 _CATALOG: dict = _load()
 
 # A translated field sits next to its English one under this suffix
-# ("title" / "titleHe"); an interface language with no copy falls back to English.
-_UI_SUFFIX = {"he": "He"}
+# ("title" / "titleHe" / "titleJa"); an interface language with no copy falls
+# back to English. One entry per finished app language (COMPLETE_LANGS in
+# src/lib/app-languages.ts) except English.
+_UI_SUFFIX = {code: code.capitalize() for code in ("he", "fr", "pt", "de", "es", "zh", "ko", "ja", "ar")}
+# Every title field, so a search typed in any interface language finds a topic.
+_TITLE_FIELDS = ("title", *(f"title{suffix}" for suffix in _UI_SUFFIX.values()))
 
 
 def _pick(entry: dict, field: str, suffix: str) -> str | None:
@@ -133,7 +137,7 @@ def search(language: str, ui: str = "en", q: str = "", category: str = "") -> di
         if not needle:
             score = 1
         else:
-            if any(needle in _norm(topic.get(f, "")) for f in ("title", "titleHe")):
+            if any(needle in _norm(topic.get(f, "")) for f in _TITLE_FIELDS):
                 score = 4
             elif any(needle in _norm(k) for f in ("keywords", "keywordsHe")
                      for k in topic.get(f, [])):

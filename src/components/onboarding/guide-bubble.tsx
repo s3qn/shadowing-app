@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useEffect } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useState } from 'react';
+import { type LayoutChangeEvent, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   type SharedValue,
@@ -42,6 +42,11 @@ export type GuideMotion = {
 };
 
 const SIDE = 14;
+/** The smallest size a line shrinks to so the whole text fits the bubble (ET-32). */
+const MIN_FONT = 11;
+/** Line height at the asked size, and the tighter one used once the text has to shrink. */
+const LEADING = 1.35;
+const TIGHT_LEADING = 1.25;
 /** The "more to say" dots: 4 pt each, 3 pt apart, pulsing 0.4 to 1 over 900 ms each way. */
 const DOT = 4;
 const DOT_GAP = 3;
@@ -76,9 +81,25 @@ export function GuideBubble({
   const w = Math.max(0, width ?? screenW - 2 * SIDE);
   const h = (w * spec.size[1]) / spec.size[0];
   const [l, t, r, b] = spec.text;
-  const lineHeight = Math.round(fontSize * 1.35);
-  // Whole lines only: the line height cannot shrink, so a line past the rect would be drawn and cut.
-  const lines = Math.max(1, Math.floor(((b - t) * h) / lineHeight));
+  const rectH = (b - t) * h;
+  // Shrink to fit (ET-32): a Japanese line of full-width glyphs holds about
+  // 11 characters at 15 pt, so two lines cut most Japanese bubbles off
+  // mid-sentence. The text is laid out unclamped and, while it is taller than
+  // the bubble's text rect, steps down a point at a time with a tighter line
+  // height, to MIN_FONT. This replaces `adjustsFontSizeToFit`, which kept the
+  // line height (so never gained a line) and does nothing on the web. The
+  // bubble fades in over the first frames, so the steps are not seen.
+  const [fit, setFit] = useState({ key: '', size: fontSize });
+  const fitKey = `${text}|${fontSize}|${Math.round(w)}|${kind}`;
+  const size = fit.key === fitKey ? fit.size : fontSize;
+  const lineHeight = Math.round(size * (size < fontSize ? TIGHT_LEADING : LEADING));
+  // Whole lines only, as a last guard at the smallest size: a line past the rect would be drawn and cut.
+  const lines = Math.max(1, Math.floor(rectH / lineHeight));
+  const settled = size <= Math.min(fontSize, MIN_FONT);
+  const onTextLayout = (e: LayoutChangeEvent) => {
+    if (settled || e.nativeEvent.layout.height <= rectH + 0.5) return;
+    setFit({ key: fitKey, size: size - 1 });
+  };
 
   const own = useSharedValue(0);
   const one = useSharedValue(1);
@@ -104,10 +125,10 @@ export function GuideBubble({
   const words = (offX: number) => (
     <View style={[styles.rect, { left: l * w - offX, top: t * h, width: (r - l) * w, height: (b - t) * h }]}>
       <Text
-        style={[styles.text, { fontSize, lineHeight }, dir.text]}
-        numberOfLines={lines}
-        adjustsFontSizeToFit
-        minimumFontScale={Math.min(1, 12 / fontSize)}>
+        style={[styles.text, { fontSize: size, lineHeight }, dir.text, dir.words.style]}
+        {...dir.words.props}
+        numberOfLines={settled ? lines : undefined}
+        onLayout={onTextLayout}>
         {text}
       </Text>
     </View>
@@ -163,5 +184,5 @@ const styles = StyleSheet.create({
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: tide.text },
   layer: { position: 'absolute', top: 0, overflow: 'hidden' },
   rect: { position: 'absolute', justifyContent: 'center' },
-  text: { maxHeight: '100%', fontFamily: fonts.uiMedium, color: tide.text },
+  text: { fontFamily: fonts.uiMedium, color: tide.text },
 });
