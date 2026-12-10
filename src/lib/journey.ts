@@ -72,7 +72,7 @@ const subScreens = new Map<string, string>();
 export function setSubScreen(parent: string, name: string): void {
   if (name) subScreens.set(parent, name);
   else subScreens.delete(parent);
-  if (route.startsWith(parent + '#')) trackScreen(parent);
+  if (name && route.startsWith(parent + '#')) trackScreen(parent);
 }
 
 /** A screen came to the front. Repeats of the one already in front are ignored. */
