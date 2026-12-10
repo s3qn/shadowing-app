@@ -240,9 +240,9 @@ function EmptyBody({ open, motion, energy, now, showSupport, onPractice, onSuppo
   // Built per mount, not at import: Skia is not loaded when the web static export imports this module.
   const ringPath = useMemo(() => {
     try {
-      const p = Skia.Path.Make();
+      const p = Skia.PathBuilder.Make();
       p.addArc(Skia.XYWHRect(STROKE / 2, STROKE / 2, RING - STROKE, RING - STROKE), -90, 359.99);
-      return p;
+      return p.build();
     } catch {
       return null;
     }

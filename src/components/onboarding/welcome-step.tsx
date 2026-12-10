@@ -80,9 +80,10 @@ function buildTrack(): Track | null {
   const curl = getTailPath();
   const lead = Skia.Path.MakeFromSVGString(LEAD_D);
   if (!curl || !lead) return null;
-  const path = lead.copy();
+  const pb = Skia.PathBuilder.MakeFromPath(lead);
   // `extend`: the curl continues the lead's contour (both meet at 147,443), so one measure covers the whole track.
-  path.addPath(curl, Skia.Matrix().translate(CURL_AT.x, CURL_AT.y), true);
+  pb.addPath(curl, Skia.Matrix().translate(CURL_AT.x, CURL_AT.y), true);
+  const path = pb.build();
   const whole = Skia.ContourMeasureIter(path, false, 1).next();
   const curlOnly = Skia.ContourMeasureIter(curl, false, 1).next();
   if (!whole || !curlOnly) return null;

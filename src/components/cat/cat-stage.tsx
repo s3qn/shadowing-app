@@ -56,16 +56,16 @@ const AMP_GLINT = 2.5;
 const TAU = Math.PI * 2;
 
 function polyPath(pts: [number, number][], dx: number, dy: number) {
-  const path = Skia.Path.Make();
+  const path = Skia.PathBuilder.Make();
   pts.forEach(([x, y], i) => (i === 0 ? path.moveTo(x + dx, y + dy) : path.lineTo(x + dx, y + dy)));
   path.close();
-  return path;
+  return path.build();
 }
 
 /** The mossy rock, drawn once. Canvas is 270x60, the rock sits at (5, 5). */
 function RockSurface() {
   const g = useMemo(() => {
-    const crackPath = Skia.Path.Make();
+    const crackPath = Skia.PathBuilder.Make();
     CRACKS.forEach(([fx, len, deg]) => {
       const x = 5 + ROCK_W * fx;
       const y = 5 + ROCK_H * 0.4;
@@ -79,7 +79,7 @@ function RockSurface() {
       top: polyPath(FACET_TOP, 5, 5),
       left: polyPath(FACET_LEFT, 5, 5),
       right: polyPath(FACET_RIGHT, 5, 5),
-      cracks: crackPath,
+      cracks: crackPath.build(),
     };
   }, []);
   return (
@@ -115,10 +115,10 @@ function RockSurface() {
 /** The rock flipped under the waterline, faded to nothing. Static, drawn once. Canvas is 260x48. */
 function RockReflection() {
   const path = useMemo(() => {
-    const flipped = Skia.Path.Make();
+    const flipped = Skia.PathBuilder.Make();
     ROCK_PTS.forEach(([x, y], i) => (i === 0 ? flipped.moveTo(x, ROCK_H - y) : flipped.lineTo(x, ROCK_H - y)));
     flipped.close();
-    return flipped;
+    return flipped.build();
   }, []);
   return (
     <Canvas style={{ width: ROCK_W, height: ROCK_H }} pointerEvents="none">

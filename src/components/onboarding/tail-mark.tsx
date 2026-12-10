@@ -14,7 +14,7 @@ export function getTailPath() {
   if (tailCache === undefined) {
     try {
       const raw = Skia.Path.MakeFromSVGString(RAW_D);
-      tailCache = raw ? raw.copy().transform(Skia.Matrix().scale(1.5, 1.5)) : null;
+      tailCache = raw ? Skia.PathBuilder.MakeFromPath(raw).transform(Skia.Matrix().scale(1.5, 1.5)).build() : null;
     } catch {
       tailCache = null;
     }

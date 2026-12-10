@@ -62,10 +62,10 @@ function hexPts(l: number, t: number, w: number, h: number, s: number, yk: numbe
 }
 
 function polygon(pts: Pt[]): SkPath {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   pts.forEach(([x, y], i) => (i === 0 ? p.moveTo(x, y) : p.lineTo(x, y)));
   p.close();
-  return p;
+  return p.build();
 }
 
 /** The mock's four-point star (SH4), `s` wide, centred on (cx, cy). */
@@ -89,15 +89,15 @@ function cssAngle(l: number, t: number, w: number, h: number, deg: number): { st
 
 /** The mock's hex ring: `r` thick inside the `w` x `h` box at (l, t), as an even-odd path. */
 function ringPath(l: number, t: number, w: number, h: number, r: number): SkPath {
-  const p = polygon(hexPts(l, t, w, h, 1, 0.25));
+  const p = Skia.PathBuilder.MakeFromPath(polygon(hexPts(l, t, w, h, 1, 0.25)));
   p.addPath(polygon(hexPts(l, t, w, h, 1 - (2 * r) / w, 0.25)));
   p.setFillType(FillType.EvenOdd);
-  return p;
+  return p.build();
 }
 
 /** The mock's repeating conic rays: `n` wedges, each `wf` of its slot wide, from 0.28R out to R around (CX, cy). */
 function raysPath(n: number, R: number, cy: number, wf: number): SkPath {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   const seg = (2 * Math.PI) / n;
   const half = (seg * wf) / 2;
   const pt = (a: number, r: number): Pt => [CX + r * Math.sin(a), cy - r * Math.cos(a)];
@@ -106,18 +106,18 @@ function raysPath(n: number, R: number, cy: number, wf: number): SkPath {
     const pts: Pt[] = [pt(c - half, 0.28 * R), pt(c + half, 0.28 * R), pt(c + half, R), pt(c + half / 2, R), pt(c, R), pt(c - half / 2, R), pt(c - half, R)];
     p.addPath(polygon(pts));
   }
-  return p;
+  return p.build();
 }
 
 /** The mock's feather of length L with its hinge at the origin, pointing right. */
 function featherPath(L: number): SkPath {
   const hh = L * 0.3;
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   p.moveTo(0, 0);
   p.cubicTo(L * 0.25, -hh / 2, L * 0.7, hh * 0.1 - hh / 2, L, hh * 0.18 - hh / 2);
   p.cubicTo(L * 0.7, hh * 0.75 - hh / 2, L * 0.3, hh / 2, 0, 0);
   p.close();
-  return p;
+  return p.build();
 }
 
 type Halo = { r: number; rgb: string; a: number; blur: number; w?: number };
@@ -324,13 +324,14 @@ function tierArt(tier: number, art: TierStyle): TierArt {
   const fs = tier <= 1 ? 1 : art.fw;
   const outer = hexPts(GL, GT, GW, GH, fs, 0.25);
   const inner = hexPts(GL, GT, GW, GH, fs * 0.52, 0.25);
-  const lines = Skia.Path.Make();
+  const lb = Skia.PathBuilder.Make();
   outer.forEach(([x, y], i) => {
-    lines.moveTo(x, y);
-    lines.lineTo(inner[i][0], inner[i][1]);
+    lb.moveTo(x, y);
+    lb.lineTo(inner[i][0], inner[i][1]);
   });
-  lines.addPath(polygon(outer));
-  lines.addPath(polygon(inner));
+  lb.addPath(polygon(outer));
+  lb.addPath(polygon(inner));
+  const lines = lb.build();
   const rings: TierArt['rings'] = [];
   const studs: TierArt['studs'] = [];
   if (art.ring) {
