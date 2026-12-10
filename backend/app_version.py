@@ -2,14 +2,18 @@
 
 The file latest-build.json lives in store.DATA_DIR (outside the repo in prod) and
 is written only by tools/set-latest-build.py after a release is accepted. A
-missing or broken file fails open: both platforms come back null.
+missing or broken file fails open: every entry comes back null.
+
+"ios" is the TestFlight channel and "ios_store" the App Store one. One iOS
+binary reaches both, so each gates on its own newest build; the client picks
+its entry from StoreKit's AppTransaction environment (src/lib/update-gate.ts).
 """
 import json
 
 import store
 
 FILE_NAME = "latest-build.json"
-PLATFORMS = ("ios", "android")
+PLATFORMS = ("ios", "ios_store", "android")
 
 
 def _entry(raw) -> dict | None:

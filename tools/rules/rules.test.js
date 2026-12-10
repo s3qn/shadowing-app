@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const { lintText } = require('./lint');
-const { speedProblems, easProblems } = require('./check');
+const { speedProblems, easProblems, energyProblems, packProblems } = require('./check');
 
 const root = require('path').resolve(__dirname, '..', '..');
 const show = (rev, file) => {
@@ -72,4 +72,32 @@ test('dir.row: leaderboard-row.tsx before 6103497 stacked as a column in LTR', (
   const id = ['repo/dir-row-needs-flex-direction'];
   assert.ok(rules(old, id).length >= 1);
   assert.deepStrictEqual(rules(fixed, id), []);
+});
+
+test('energy: prod.env.example at d042890 set SHADOW_DAILY_UNITS=60 against energy.py\'s 100', (t) => {
+  const env = show('d042890', 'backend/prod.env.example');
+  const py = show('d042890', 'backend/energy.py');
+  const ts = show('d042890', 'src/lib/energy.ts');
+  if (!env || !py || !ts) return t.skip('git object missing');
+  const hits = energyProblems(py, ts, env);
+  assert.ok(hits.some((p) => /SHADOW_DAILY_UNITS/.test(p)), hits.join('\n'));
+  assert.ok(hits.some((p) => /SHADOW_GLOBAL_DAILY_UNITS/.test(p)), hits.join('\n'));
+});
+test('energy: the fix passes, and a client price or cap that drifts fails', () => {
+  const read = (f) => fs.readFileSync(require('path').join(root, f), 'utf8');
+  const py = read('backend/energy.py');
+  const ts = read('src/lib/energy.ts');
+  const env = read('backend/prod.env.example');
+  assert.deepStrictEqual(energyProblems(py, ts, env), []);
+  assert.equal(energyProblems(py, ts.replace('create: 50', 'create: 40'), env).length, 1);
+  assert.equal(energyProblems(py, ts.replace('const DEV_MAX = 100;', 'const DEV_MAX = 60;'), env).length, 1);
+  assert.equal(energyProblems(py, ts, env + '\nSHADOW_REFILL_UNITS=10\n').length, 1);
+  assert.deepStrictEqual(energyProblems(py, ts, env + '\n# SHADOW_DAILY_UNITS=60 is a comment\n'), []);
+});
+test('packs: the iap tables agree, and a drifted price fails', () => {
+  const read = (f) => fs.readFileSync(require('path').join(root, f), 'utf8');
+  const py = read('backend/iap.py');
+  const ts = read('src/constants/iap.ts');
+  assert.deepStrictEqual(packProblems(py, ts), []);
+  assert.equal(packProblems(py, ts.replace('usd_cents: 499', 'usd_cents: 599')).length, 1);
 });

@@ -33,6 +33,52 @@ function easProblems(easJson, workflowFiles) {
   return out;
 }
 
+/** Every energy number lives in backend/energy.py. The launch FAQ found four
+ * different daily amounts (energy.py, its docstring, prod.env.example, a commit). */
+function energyProblems(energyPy, energyTs, envExample) {
+  const out = [];
+  const pyDefault = (name, env) => {
+    const m = energyPy.match(new RegExp(`^${name}\\s*=\\s*int\\(os\\.getenv\\("${env}",\\s*"(\\d+)"\\)\\)`, 'm'));
+    return m ? Number(m[1]) : null;
+  };
+  const daily = pyDefault('DAILY_UNITS', 'SHADOW_DAILY_UNITS');
+  const refill = pyDefault('REFILL_UNITS', 'SHADOW_REFILL_UNITS');
+  if (daily === null || refill === null) out.push('backend/energy.py: DAILY_UNITS and REFILL_UNITS must stay int(os.getenv("SHADOW_...", "N")) with a default.');
+  const tsConst = (name) => {
+    const m = energyTs.match(new RegExp(`const ${name}\\s*=\\s*(\\d+);`));
+    return m ? Number(m[1]) : null;
+  };
+  if (daily !== null && tsConst('DEV_MAX') !== daily) out.push(`src/lib/energy.ts: DEV_MAX is ${tsConst('DEV_MAX')}, backend/energy.py DAILY_UNITS is ${daily}.`);
+  if (refill !== null && tsConst('DEV_REFILL') !== refill) out.push(`src/lib/energy.ts: DEV_REFILL is ${tsConst('DEV_REFILL')}, backend/energy.py REFILL_UNITS is ${refill}.`);
+  const pairs = (text) => Object.fromEntries([...text.matchAll(/["']?(\w+)["']?\s*:\s*(\d+)/g)].map((m) => [m[1], Number(m[2])]));
+  const pyPrices = energyPy.match(/^PRICES\s*=\s*\{([^}]*)\}/m);
+  const tsPrices = energyTs.match(/const FALLBACK_PRICES[^=]*=\s*\{([^}]*)\}/);
+  if (!pyPrices || !tsPrices) out.push('PRICES in backend/energy.py or FALLBACK_PRICES in src/lib/energy.ts is missing.');
+  else {
+    const a = pairs(pyPrices[1]);
+    const b = pairs(tsPrices[1]);
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+    const diff = keys.filter((k) => a[k] !== b[k]);
+    if (diff.length) out.push(`src/lib/energy.ts FALLBACK_PRICES differs from backend/energy.py PRICES on ${diff.join(', ')}.`);
+  }
+  for (const env of ['SHADOW_DAILY_UNITS', 'SHADOW_REFILL_UNITS', 'SHADOW_WELCOME_GRANT', 'SHADOW_GLOBAL_DAILY_UNITS']) {
+    if (new RegExp(`^\\s*${env}\\s*=`, 'm').test(envExample)) out.push(`backend/prod.env.example sets ${env}. Change the default in backend/energy.py instead.`);
+  }
+  return out;
+}
+
+/** The support packs: the same table in backend/iap.py and src/constants/iap.ts. */
+function packProblems(iapPy, iapTs) {
+  const py = {};
+  for (const m of iapPy.matchAll(/"(build\.sean\.echotail\.\w+)":\s*\{"amount":\s*(\d+),\s*"usd_cents":\s*(\d+)\}/g)) py[m[1]] = `${m[2]}/${m[3]}`;
+  const ts = {};
+  for (const m of iapTs.matchAll(/id:\s*'(build\.sean\.echotail\.\w+)',\s*amount:\s*(\d+),\s*usd_cents:\s*(\d+)/g)) ts[m[1]] = `${m[2]}/${m[3]}`;
+  if (!Object.keys(py).length || !Object.keys(ts).length) return ['PACKS in backend/iap.py or src/constants/iap.ts could not be read.'];
+  const ids = [...new Set([...Object.keys(py), ...Object.keys(ts)])].sort();
+  const diff = ids.filter((id) => py[id] !== ts[id]);
+  return diff.length ? [`support packs differ between backend/iap.py and src/constants/iap.ts: ${diff.join(', ')}`] : [];
+}
+
 async function main() {
   problems.push(...speedProblems(read('src/lib/settings.ts')));
   const wf = {};
@@ -40,6 +86,8 @@ async function main() {
   if (fs.existsSync(wfDir)) for (const f of fs.readdirSync(wfDir)) wf[`.github/workflows/${f}`] = fs.readFileSync(path.join(wfDir, f), 'utf8');
   wf['package.json'] = read('package.json');
   problems.push(...easProblems(read('eas.json'), wf));
+  problems.push(...energyProblems(read('backend/energy.py'), read('src/lib/energy.ts'), read('backend/prod.env.example')));
+  problems.push(...packProblems(read('backend/iap.py'), read('src/constants/iap.ts')));
 
   // Lint rules. A baseline lets old violations stand and fails only when a file gets more.
   const baseline = JSON.parse(read('tools/rules/baseline.json'));
@@ -65,7 +113,7 @@ async function main() {
   if (stale.length) console.log(`note: ${stale.length} baseline entries are fixed, run \`node tools/rules/check.js --update-baseline\` to shrink it`);
 }
 
-module.exports = { speedProblems, easProblems };
+module.exports = { speedProblems, easProblems, energyProblems, packProblems };
 
 if (require.main === module) {
   main().then(() => {
