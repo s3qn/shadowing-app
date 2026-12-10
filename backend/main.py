@@ -241,6 +241,7 @@ _llm.set_pause_check(dependencies._ai_paused)
 _STATIC_DIR = Path(__file__).parent / "static"
 _HOME_HTML = (_STATIC_DIR / "index.html").read_bytes()
 _PRIVACY_HTML = (_STATIC_DIR / "privacy.html").read_bytes()
+_DELETE_HTML = (_STATIC_DIR / "delete-account.html").read_bytes()
 
 
 @app.get("/shadow/")
@@ -252,6 +253,18 @@ def home_page() -> Response:
 @app.get("/shadow/privacy")
 def privacy_page() -> Response:
     return Response(_PRIVACY_HTML, media_type="text/html; charset=utf-8")
+
+
+# Google Play's Data safety form needs a web page for deleting an account without the app.
+@app.get("/shadow/delete-account")
+def delete_account_page() -> Response:
+    return Response(_DELETE_HTML, media_type="text/html; charset=utf-8")
+
+
+# android-waitlist: Play pre-registration is locked until production access.
+import waitlist  # noqa: E402
+
+app.include_router(waitlist.router)
 
 
 app.add_middleware(middleware.DeviceGuard)

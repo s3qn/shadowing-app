@@ -159,3 +159,37 @@ Run from the repo root. `eas-cli` is not installed, so use `npx -y eas-cli@lates
    Play Services cannot sign in.
 5. If Play App Signing or a second keystore ever appears, add its SHA-1 as
    another Android client. The old one keeps working.
+
+## Google Play (closed test, then production)
+
+The plan with dates lives in the project files (`proof/android-launch-checklist.md`).
+What the repo holds:
+
+- `eas.json` `submit.production.android` sends every build to the **Internal
+  testing** track as a **draft** (Play only accepts drafts until the app is
+  published). Promote it to Closed testing or Production in Play Console.
+- The Google service account key is uploaded to EAS, not kept in git:
+  `npx -y eas-cli@latest credentials -p android`, production, "Google Service
+  Account", upload the JSON. The service account needs access to the app in
+  Play Console (Users and permissions).
+- Build and submit: `npx -y eas-cli@latest build -p android --profile production`,
+  then `npx -y eas-cli@latest submit -p android --latest`.
+- After the first upload, Play re-signs the app. Copy the "App signing key
+  certificate" SHA-1 (Play Console, Test and release, App integrity) into a new
+  Android OAuth client, as in step 5 above, or Google sign-in fails on every
+  Play install.
+- Store listing links: privacy `https://shadow.sean.build/shadow/privacy`,
+  account deletion `https://shadow.sean.build/shadow/delete-account`.
+
+### Android waitlist
+
+`https://shadow.sean.build/shadow/android` (add `?source=ios` or any short tag to
+see where people came from). Export on the prod machine, from `~/shadow-prod/backend`:
+
+```bash
+.venv/bin/python waitlist.py --testers > ~/android-testers.csv   # closed-test invites
+.venv/bin/python waitlist.py > ~/android-waitlist.csv            # launch email
+```
+
+Add the testers to the closed test's Google Group. Delete the table after the
+launch email, as the page and the privacy policy promise.

@@ -57,6 +57,12 @@
   [
    "GET"
   ],
+  "/shadow/android"
+ ],
+ [
+  [
+   "GET"
+  ],
   "/shadow/app/latest"
  ],
  [
@@ -88,6 +94,12 @@
    "GET"
   ],
   "/shadow/cosmetics/catalog"
+ ],
+ [
+  [
+   "GET"
+  ],
+  "/shadow/delete-account"
  ],
  [
   [
@@ -416,6 +428,12 @@
    "POST"
   ],
   "/shadow/admin/device/approve"
+ ],
+ [
+  [
+   "POST"
+  ],
+  "/shadow/android"
  ],
  [
   [

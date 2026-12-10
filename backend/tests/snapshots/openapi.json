@@ -1661,6 +1661,68 @@
     "summary": "Admin Purchases"
    }
   },
+  "/shadow/android": {
+   "get": {
+    "operationId": "android_page_shadow_android_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "joined",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Joined",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "source",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Source",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Android Page"
+   },
+   "post": {
+    "operationId": "android_join_shadow_android_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Android Join"
+   }
+  },
   "/shadow/app/latest": {
    "get": {
     "description": "Newest published build per platform, public like health. Fails open.",
@@ -2218,6 +2280,22 @@
      }
     },
     "summary": "Cosmetics Equip"
+   }
+  },
+  "/shadow/delete-account": {
+   "get": {
+    "operationId": "delete_account_page_shadow_delete_account_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Delete Account Page"
    }
   },
   "/shadow/dev/asr": {

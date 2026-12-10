@@ -53,3 +53,6 @@ designs/
 
 # Python bytecode caches
 __pycache__/
+
+# Google Play service account keys live on EAS, never in git
+*service-account*.json
