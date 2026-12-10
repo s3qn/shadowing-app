@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 import unicodedata
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import lang_text
@@ -30,11 +31,138 @@ log = logging.getLogger(__name__)
 WHISPER_MODEL_SIZE = os.getenv("WHISPER_MODEL", "medium")
 WHISPER_DEVICE = "cpu"
 WHISPER_COMPUTE_TYPE = "int8"
-# Two CTranslate2 workers share one copy of the weights (measured: same RSS
-# as one), so a take's few seconds of decoding run beside an import's long
-# transcription instead of queueing behind each of its 30 s windows. Each
-# worker uses 4 threads; this box has 8 cores.
-WHISPER_WORKERS = 2
+# CTranslate2 workers share one copy of the weights, so each extra worker
+# costs only its decode buffers, not another model. One take decodes fastest
+# on about two threads; more threads per take left half of an 8-core box idle
+# in the 2026-12-10 load test (2 workers x 4 threads, 330-490% of 800% CPU).
+# So the default is one worker per two cores, capped by free RAM, each with
+# cores / workers threads. SHADOW_WHISPER_WORKERS and SHADOW_WHISPER_THREADS
+# override either.
+# Measured 2026-12-10 on the 8-core box: 4 workers peaked 1.6 GB above 2,
+# so about 800 MB each under load, not the near-zero an idle pool shows.
+WORKER_RAM_MB = 800
+# Free RAM the workers may not count on: the medium model itself (~1.5 GB,
+# loaded after this is read), the 1.2 GB floor the box keeps free, and slack.
+RAM_RESERVE_MB = 3200
+MAX_DEFAULT_WORKERS = 6
+
+
+def _cores() -> int:
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except (AttributeError, OSError):
+        return max(1, os.cpu_count() or 1)
+
+
+def _available_ram_mb() -> int | None:
+    """MemAvailable from /proc/meminfo, or None off Linux."""
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def default_workers(cores: int, ram_mb: int | None) -> int:
+    """One worker per two cores, at most MAX_DEFAULT_WORKERS, and only as
+    many as the RAM above RAM_RESERVE_MB can hold. Never under 1."""
+    workers = min(MAX_DEFAULT_WORKERS, max(1, cores // 2))
+    if ram_mb is not None:
+        workers = min(workers, max(1, (ram_mb - RAM_RESERVE_MB) // WORKER_RAM_MB))
+    return max(1, workers)
+
+
+def _env_int(name: str) -> int | None:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        log.warning("%s=%r is not a whole number, using the default", name, raw)
+        return None
+    if value < 1:
+        log.warning("%s=%r is under 1, using the default", name, raw)
+        return None
+    return value
+
+
+def pool_size(cores: int | None = None, ram_mb: int | None = None) -> tuple[int, int]:
+    """(workers, threads per worker) for the default model, env first."""
+    cores = cores or _cores()
+    workers = _env_int("SHADOW_WHISPER_WORKERS") or default_workers(
+        cores, ram_mb if ram_mb is not None else _available_ram_mb())
+    threads = _env_int("SHADOW_WHISPER_THREADS") or max(1, cores // workers)
+    return workers, threads
+
+
+WHISPER_WORKERS, WHISPER_THREADS = pool_size()
+
+# --- queue guard ---
+# The default model's workers are handed out here rather than inside
+# CTranslate2, so the backend knows how many calls are waiting and how long a
+# call holds a worker. A take only needs whisper for its content part: when
+# the expected wait for a free worker passes SHADOW_ASR_MAX_WAIT_S, the take is
+# scored on timing and pitch alone instead of waiting minutes. A count guard
+# (3 calls per worker) skipped 104 of 150 takes in the 25-user test, so the
+# guard looks at time, not depth. SHADOW_ASR_MAX_WAIT_S=0 turns it off.
+MAX_WAIT_S = float(os.getenv("SHADOW_ASR_MAX_WAIT_S", "45") or 0)
+# Starting guess for how long one call holds a worker, before any is timed.
+SERVICE_S_START = 4.0
+# A long import holds a worker for minutes; one sample counts at most this
+# much, so it cannot make the guard skip every take for the next while.
+SERVICE_SAMPLE_CAP_S = 20.0
+SERVICE_ALPHA = 0.2
+_GATE = threading.BoundedSemaphore(WHISPER_WORKERS)
+_STATE_LOCK = threading.Lock()
+_WAITING = 0
+_RUNNING = 0
+_SERVICE_S = SERVICE_S_START
+
+
+@contextmanager
+def _worker_slot():
+    """Holds one default-model worker for the body, counting the wait."""
+    global _WAITING, _RUNNING, _SERVICE_S
+    with _STATE_LOCK:
+        _WAITING += 1
+    _GATE.acquire()
+    with _STATE_LOCK:
+        _WAITING -= 1
+        _RUNNING += 1
+    t0 = time.monotonic()
+    try:
+        yield
+    finally:
+        held = min(time.monotonic() - t0, SERVICE_SAMPLE_CAP_S)
+        with _STATE_LOCK:
+            _RUNNING -= 1
+            _SERVICE_S += SERVICE_ALPHA * (held - _SERVICE_S)
+        _GATE.release()
+
+
+def inflight() -> int:
+    """Default-model calls holding or waiting for a worker."""
+    return _WAITING + _RUNNING
+
+
+def expected_wait_s() -> float:
+    """How long a call made now would wait for a free worker: none while one
+    is free, else its place in line over the workers times the average hold."""
+    if _RUNNING < WHISPER_WORKERS and _WAITING == 0:
+        return 0.0
+    return (_WAITING + 1) / WHISPER_WORKERS * _SERVICE_S
+
+
+def busy() -> bool:
+    """True when an optional transcription (a take's content check) would
+    wait longer than MAX_WAIT_S, so it should be skipped."""
+    if MAX_WAIT_S <= 0:
+        return False
+    return expected_wait_s() > MAX_WAIT_S
+
 
 HE_MODEL_ID = "ivrit-ai/whisper-large-v3-turbo-ct2"
 # The Hebrew model is about 1.0-1.1 GB resident, so it unloads after this much
@@ -72,21 +200,24 @@ def _get_model(name: str = "medium"):
 
         start = time.monotonic()
         if name == "he":
-            size, workers = HE_MODEL_ID, 1
+            size, workers, threads = HE_MODEL_ID, 1, 0
         else:
-            size, workers = WHISPER_MODEL_SIZE, WHISPER_WORKERS
+            size, workers, threads = WHISPER_MODEL_SIZE, WHISPER_WORKERS, WHISPER_THREADS
         model = WhisperModel(
             size,
             device=WHISPER_DEVICE,
             compute_type=WHISPER_COMPUTE_TYPE,
             num_workers=workers,
+            cpu_threads=threads,
         )
         _MODELS[name] = model
         log.info(
-            "whisper loaded (%s/%s/%s) in %.1fs",
+            "whisper loaded (%s/%s/%s, %d workers x %d threads) in %.1fs",
             size,
             WHISPER_DEVICE,
             WHISPER_COMPUTE_TYPE,
+            workers,
+            threads,
             time.monotonic() - start,
         )
     return model
@@ -149,7 +280,8 @@ def detect_he_en(audio_path: Path) -> str | None:
         from faster_whisper.audio import decode_audio
 
         audio = decode_audio(str(audio_path), sampling_rate=16000)[: 16000 * 30]
-        res = _get_model().detect_language(audio)
+        with _worker_slot():
+            res = _get_model().detect_language(audio)
         probs = dict(res[2]) if len(res) > 2 and res[2] else {}
         p_he = float(probs.get("he", 0.0))
         p_en = float(probs.get("en", 0.0))
@@ -360,19 +492,22 @@ def transcribe(
                           without_timestamps=not word_timestamps)
         if initial_prompt:
             kwargs["initial_prompt"] = initial_prompt
-        try:
-            segments, info = wm.transcribe(str(audio_path), **kwargs)
-            segments = list(segments)
-        except Exception:
-            if not (kwargs.get("vad_filter") or kwargs.get("word_timestamps")):
-                raise
-            # A model without alignment heads or the VAD asset (the ivrit
-            # model is untested with either): decode plain, signals still work.
-            log.exception("transcribe: vad/word timestamps failed, retrying plain")
-            word_timestamps = False
-            kwargs.update(vad_filter=False, word_timestamps=False)
-            segments, info = wm.transcribe(str(audio_path), **kwargs)
-            segments = list(segments)
+        # The ivrit model has its own single worker; only the default one is gated.
+        gate = nullcontext() if wm is _MODELS.get("he") else _worker_slot()
+        with gate:
+            try:
+                segments, info = wm.transcribe(str(audio_path), **kwargs)
+                segments = list(segments)
+            except Exception:
+                if not (kwargs.get("vad_filter") or kwargs.get("word_timestamps")):
+                    raise
+                # A model without alignment heads or the VAD asset (the ivrit
+                # model is untested with either): decode plain, signals still work.
+                log.exception("transcribe: vad/word timestamps failed, retrying plain")
+                word_timestamps = False
+                kwargs.update(vad_filter=False, word_timestamps=False)
+                segments, info = wm.transcribe(str(audio_path), **kwargs)
+                segments = list(segments)
         heard = getattr(info, "language", None) or language or ""
 
         def script(s: str) -> str:

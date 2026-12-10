@@ -143,6 +143,8 @@ export const zh = {
   'islandError.not_understood': '我们没能听懂这段录音。请在更安静的地方，离麦克风近一点，再试一次。',
   'islandError.voice_no_audio': '语音没有生成音频。',
   'islandError.say_unclear': '没听清，请再说一遍。',
+  'islandError.ai_budget': 'AI 用量暂时已达上限，所以没能生成。你的录音没有问题，也没有扣除任何次数。请稍后再试。',
+  'islandError.ai_paused': 'AI 生成暂时已暂停。你的录音没有问题，也没有扣除任何次数。请稍后再试。',
   'islandError.audio_undecodable': '无法解码这段音频。',
   'islandError.no_line_cut': '无法切出句子。',
   'islandError.media_undecodable': '无法解码这个媒体文件。',

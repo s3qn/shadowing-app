@@ -430,3 +430,25 @@ def test_no_caller_module_runs_a_subprocess():
 
     for module in (generate, explain, catch, grammar, repair):
         assert "subprocess" not in inspect.getsource(module), module.__name__
+
+
+# ---- why a call was refused ----
+
+def test_blocked_reason_names_the_cap_and_the_switch(monkeypatch):
+    assert llm.blocked_reason() is None
+    store_llm.log_llm_call("generate", "m", 0, 0, 5.0, True, "")
+    assert llm.blocked_reason() == "ai_budget"
+    monkeypatch.setattr(llm, "DAILY_USD", 50.0)
+    assert llm.blocked_reason() is None
+    monkeypatch.setattr(llm, "MONTHLY_USD", 4.0)
+    assert llm.blocked_reason() == "ai_budget"
+    llm.set_pause_check(lambda: True)
+    assert llm.blocked_reason() == "ai_paused"
+
+
+def test_blocked_reason_ignores_the_cap_off_the_api(monkeypatch):
+    store_llm.log_llm_call("generate", "m", 0, 0, 99.0, True, "")
+    monkeypatch.setenv("SHADOW_LLM", "cli")
+    assert llm.blocked_reason() is None
+    monkeypatch.setenv("SHADOW_LLM", "off")
+    assert llm.blocked_reason() is None

@@ -442,6 +442,25 @@ def _cap_reached(tag: str) -> float | None:
     return spent
 
 
+def blocked_reason() -> str | None:
+    """Why a call made now would be refused before it reaches a model:
+    "ai_paused" (the ai_jobs switch) or "ai_budget" (the API backend's daily
+    or monthly dollar cap), else None. A caller that got None back from
+    `complete` asks this to tell a refusal from a model that answered badly,
+    so the person is not told their recording was unclear. Never raises."""
+    try:
+        if backend() == "off":
+            return None
+        if _paused():
+            return "ai_paused"
+        if backend() == "api" and (store_llm.llm_spent_month() >= MONTHLY_USD
+                                   or store_llm.llm_spent_today() >= DAILY_USD):
+            return "ai_budget"
+    except Exception:  # noqa: BLE001  a broken ledger read must not take a build down
+        log.exception("llm: blocked_reason check failed")
+    return None
+
+
 def _month() -> str:
     return store._now()[:7]
 

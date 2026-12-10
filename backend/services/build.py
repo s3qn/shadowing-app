@@ -147,6 +147,8 @@ async def _build_grammar(island_id: str, point: dict, speaker: int,
     generated = await asyncio.to_thread(
         generate.generate_grammar, point, seed, register, native)
     lines = generated.get("lines") or []
+    if _fail_if_ai_blocked(island_id, generated):
+        return
     if not lines:
         store.set_failed(island_id, "No lines could be generated.", "no_lines")
         return
@@ -172,6 +174,23 @@ def _script_language(text: str) -> str:
 
 
 NOT_UNDERSTOOD_MSG = "The recording could not be understood."
+AI_BLOCKED_MSG = {
+    "ai_budget": "AI is paused for today: the daily limit is used up. Try again tomorrow.",
+    "ai_paused": "AI is paused for now. Try again later.",
+}
+
+
+def _fail_if_ai_blocked(island_id: str, reply: dict) -> bool:
+    """Marks the island failed with its own code when the generator's reply
+    says the LLM refused the call (spend cap or the ai_jobs switch) rather
+    than answering. True when it did, so the caller stops before its
+    generic "unclear" or "no lines" message."""
+    reason = reply.get("blocked")
+    if reason not in AI_BLOCKED_MSG:
+        return False
+    log.warning("island %s: LLM refused the call (%s)", island_id, reason)
+    store.set_failed(island_id, AI_BLOCKED_MSG[reason], reason)
+    return True
 
 
 async def _build_island(island_id: str, audio_path: Path, complexity: str,
@@ -231,6 +250,8 @@ async def _build_island(island_id: str, audio_path: Path, complexity: str,
             learning=learning, native=native, **({"seed": seed} if topic else {}),
         )
         lines = generated.get("lines") or []
+        if _fail_if_ai_blocked(island_id, generated):
+            return
         if generated.get("unclear"):
             # The model's own "unclear" answer lands here too: the safety net behind the scores.
             store.set_failed(island_id, NOT_UNDERSTOOD_MSG, "not_understood")
@@ -619,6 +640,8 @@ async def _build_say(island_id: str, wav: Path, speaker: int, register: str,
         store.set_stage(island_id, "writing")
         said = await asyncio.to_thread(generate.say_lines, text, learning, native, register)
         lines = said.get("lines") or []
+        if _fail_if_ai_blocked(island_id, said):
+            return
         if said.get("intent") == "unclear" or not lines:
             store.set_failed(island_id, "I did not catch that. Say it again.", "say_unclear")
             return

@@ -146,6 +146,8 @@ export const de = {
   'islandError.not_understood': 'Wir konnten diese Aufnahme nicht verstehen. Versuche es an einem ruhigeren Ort noch einmal, etwas näher am Mikrofon.',
   'islandError.voice_no_audio': 'Die Stimme hat kein Audio erzeugt.',
   'islandError.say_unclear': 'Das habe ich nicht verstanden. Sag es noch einmal.',
+  'islandError.ai_budget': 'Das KI-Limit ist gerade erreicht, deshalb konnte das nicht erstellt werden. Deine Aufnahme war in Ordnung und nichts wurde berechnet. Versuch es später noch einmal.',
+  'islandError.ai_paused': 'Das Erstellen mit KI ist gerade pausiert. Deine Aufnahme war in Ordnung und nichts wurde berechnet. Versuch es später noch einmal.',
   'islandError.audio_undecodable': 'Das Audio konnte nicht gelesen werden.',
   'islandError.no_line_cut': 'Es konnte kein Satz herausgeschnitten werden.',
   'islandError.media_undecodable': 'Die Mediendatei konnte nicht gelesen werden.',
