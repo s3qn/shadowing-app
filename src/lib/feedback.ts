@@ -74,7 +74,7 @@ function keep(id: string, uri: string, name: string): string {
   const dir = new Directory(Paths.document, 'feedback', id);
   dir.create({ intermediates: true, idempotent: true });
   const dest = new File(dir, name);
-  new File(uri).copy(dest);
+  new File(uri).copySync(dest);
   return dest.uri;
 }
 

@@ -281,7 +281,7 @@ export async function startDownload(id: string): Promise<boolean> {
           const part = new File(task.dir, `${task.name}.part`);
           await File.downloadFileAsync(task.url, part, { idempotent: true, signal: ctl.signal });
           if (!current()) return;
-          part.move(final);
+          part.moveSync(final);
         }
         if (!current()) return;
         bytes += sizeOf(final);
@@ -327,7 +327,7 @@ export async function startDownload(id: string): Promise<boolean> {
 
 function writeText(file: File, text: string) {
   if (!file.exists) file.create({ intermediates: true, overwrite: true });
-  file.write(text);
+  file.writeSync(text);
 }
 
 function sizeOf(file: File): number {

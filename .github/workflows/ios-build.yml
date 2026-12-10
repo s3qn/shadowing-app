@@ -40,7 +40,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       # Expo SDK 58 builds with Xcode 27 (EAS image sdk-58 is Xcode 27.1, the

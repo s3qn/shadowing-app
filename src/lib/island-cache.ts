@@ -167,7 +167,7 @@ export function writeCachedIsland(island: Island, text: string) {
   remember(island, text);
   refreshOfflineIsland(island, text); // offline-islands
   try {
-    fileOf(island.id).write(text);
+    fileOf(island.id).writeSync(text);
   } catch {
     // Without a copy the next open waits for the network, as before.
   }
