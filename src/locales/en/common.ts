@@ -119,6 +119,7 @@ export const en = {
   'api.voice_unreachable': 'The voice engine is unreachable.',
   'api.file_too_large': 'That file is too large to import.',
   'api.username_taken': 'That username is taken.',
+  'api.username_cooldown': 'You can change your username again in {retry_after_days} days.',
   'api.username_invalid': 'Use 3-20 letters, numbers or underscores.',
   'api.recording_too_large': 'That recording is too large.',
   'api.audio_undecodable': 'That audio could not be decoded.',

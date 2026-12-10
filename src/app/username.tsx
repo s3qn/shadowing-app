@@ -10,6 +10,7 @@ import { GlassInput } from '@/components/tide/glass-input';
 import { fonts } from '@/constants/fonts';
 import { Radius, Spacing, tide } from '@/constants/theme';
 import { checkUsername, getUsername, setUsername } from '@/lib/api';
+import { ApiError } from '@/lib/api-core';
 import { useDir, useT } from '@/lib/i18n';
 import { useExitScreen } from '@/lib/use-exit-screen';
 
@@ -88,7 +89,8 @@ export default function UsernameScreen() {
       await setUsername(name);
       leave();
     } catch (err: unknown) {
-      setError(t('username.error'));
+      // A rename inside the cooldown carries its own message (days left).
+      setError(err instanceof ApiError && err.code === 'username_cooldown' ? err.message : t('username.error'));
       setSaving(false);
     }
   }

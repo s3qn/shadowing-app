@@ -129,6 +129,7 @@ export const he = {
   'api.voice_unreachable': 'מנוע הקול לא זמין.',
   'api.file_too_large': 'הקובץ גדול מדי לייבוא.',
   'api.username_taken': 'שם המשתמש הזה תפוס.',
+  'api.username_cooldown': 'אפשר לשנות את שם המשתמש שוב בעוד {retry_after_days} ימים.',
   'api.username_invalid': 'השתמשו ב־3–20 אותיות באנגלית, ספרות או קו תחתון.',
   'api.recording_too_large': 'ההקלטה גדולה מדי.',
   'api.audio_undecodable': 'לא הצלחנו לפענח את השמע.',

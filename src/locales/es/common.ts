@@ -116,6 +116,7 @@ export const es = {
   'api.voice_unreachable': 'El motor de voz no está disponible.',
   'api.file_too_large': 'Ese archivo es demasiado grande para importarlo.',
   'api.username_taken': 'Ese nombre de usuario ya está en uso.',
+  'api.username_cooldown': 'Podrás cambiar tu nombre de usuario de nuevo en {retry_after_days} días.',
   'api.username_invalid': 'Usa de 3 a 20 letras, números o guiones bajos.',
   'api.recording_too_large': 'Esa grabación es demasiado grande.',
   'api.audio_undecodable': 'No se pudo decodificar ese audio.',

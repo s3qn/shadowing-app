@@ -119,6 +119,7 @@ export const ja = {
   'api.voice_unreachable': '音声エンジンに接続できません。',
   'api.file_too_large': 'ファイルが大きすぎてインポートできません。',
   'api.username_taken': 'そのユーザー名はすでに使われています。',
+  'api.username_cooldown': 'ユーザー名は{retry_after_days}日後にまた変更できます。',
   'api.username_invalid': '英数字とアンダースコアで3〜20文字にしてください。',
   'api.recording_too_large': '録音が大きすぎます。',
   'api.audio_undecodable': '音声を読み取れませんでした。',

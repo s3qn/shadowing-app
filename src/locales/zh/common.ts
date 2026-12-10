@@ -113,6 +113,7 @@ export const zh = {
   'api.voice_unreachable': '语音引擎无法连接。',
   'api.file_too_large': '文件太大，无法导入。',
   'api.username_taken': '这个用户名已被占用。',
+  'api.username_cooldown': '{retry_after_days}天后才能再次更改用户名。',
   'api.username_invalid': '请使用 3–20 个字母、数字或下划线。',
   'api.recording_too_large': '录音太大。',
   'api.audio_undecodable': '无法解码这段音频。',

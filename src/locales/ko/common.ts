@@ -119,6 +119,7 @@ export const ko = {
   'api.voice_unreachable': '음성 엔진에 연결할 수 없어요.',
   'api.file_too_large': '파일이 너무 커서 가져올 수 없어요.',
   'api.username_taken': '이미 사용 중인 사용자 이름이에요.',
+  'api.username_cooldown': '{retry_after_days}일 후에 사용자 이름을 다시 바꿀 수 있어요.',
   'api.username_invalid': '영문, 숫자, 밑줄을 써서 3~20자로 입력해 주세요.',
   'api.recording_too_large': '녹음이 너무 커요.',
   'api.audio_undecodable': '오디오를 읽을 수 없어요.',

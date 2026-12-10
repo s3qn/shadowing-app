@@ -116,6 +116,7 @@ export const de = {
   'api.voice_unreachable': 'Die Sprach-Engine ist nicht erreichbar.',
   'api.file_too_large': 'Diese Datei ist zu groß für den Import.',
   'api.username_taken': 'Dieser Nutzername ist schon vergeben.',
+  'api.username_cooldown': 'Du kannst deinen Nutzernamen in {retry_after_days} Tagen wieder ändern.',
   'api.username_invalid': 'Verwende 3 bis 20 Buchstaben, Ziffern oder Unterstriche.',
   'api.recording_too_large': 'Diese Aufnahme ist zu groß.',
   'api.audio_undecodable': 'Dieses Audio konnte nicht gelesen werden.',

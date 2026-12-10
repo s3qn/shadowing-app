@@ -121,6 +121,7 @@ export const ar = {
   'api.voice_unreachable': 'محرك الصوت غير متاح.',
   'api.file_too_large': 'الملف كبير جدًا للاستيراد.',
   'api.username_taken': 'اسم المستخدم هذا مستخدم بالفعل.',
+  'api.username_cooldown': 'يمكنك تغيير اسم المستخدم مرة أخرى بعد {retry_after_days} أيام.',
   'api.username_invalid': 'استخدم من 3 إلى 20 حرفًا أو رقمًا أو شرطة سفلية.',
   'api.recording_too_large': 'التسجيل كبير جدًا.',
   'api.audio_undecodable': 'تعذّر فك ترميز هذا الصوت.',
