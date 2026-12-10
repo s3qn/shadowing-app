@@ -6,6 +6,7 @@ from fastapi import APIRouter, Header, HTTPException
 import accounts
 import beta
 import dependencies
+import journey
 import progression_shop
 import referral
 import review_deck
@@ -28,6 +29,7 @@ def _erase_owner(owner: str) -> None:
     user_profile.delete_owner(owner)
     beta.delete_owner(owner)
     review_deck.delete_owner(owner)
+    journey.delete_owner(owner)
     import aec
 
     (aec.AEC_DIR / f"{line_audio_svc._take_profile_name(owner)}.npz").unlink(missing_ok=True)

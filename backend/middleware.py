@@ -16,6 +16,7 @@ import config
 import dependencies
 import dev_upload
 import guardrails  # --- ai-guardrails ---
+import journey
 
 
 class RedactAccessLog(logging.Filter):
@@ -85,6 +86,10 @@ class DeviceGuard:
         if dev_upload.enabled() and (
             scope["path"] == "/shadow/dev/upload" or scope["path"].startswith("/shadow/dev/upload/")
         ):
+            await self.app(scope, receive, send)
+            return
+        # Journey dashboard: a plain browser page; its routes check SHADOW_JOURNEY_KEY.
+        if journey.is_dash_path(scope["path"]):
             await self.app(scope, receive, send)
             return
         headers = dict(scope["headers"])
@@ -231,6 +236,7 @@ class SecurityHeaders:
                 if ctype.lower().startswith(b"text/html"):
                     upload = dev_upload.enabled() and scope["path"] == "/shadow/dev/upload"
                     form = scope["path"] == "/shadow/android"
+                    upload = upload or scope["path"] == journey.DASH
                     csp = _UPLOAD_CSP if upload else _FORM_CSP if form else _HTML_CSP
                     headers.append((b"content-security-policy", csp))
                 message = {**message, "headers": headers}

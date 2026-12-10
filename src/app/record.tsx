@@ -58,6 +58,7 @@ import {
   toNativeLanguage,
 } from '@/lib/settings';
 import { hasGrammar } from '@/lib/languages';
+import { trackAction } from '@/lib/journey';
 
 const MIN_SECONDS = 10;
 const MAX_SECONDS = 90;
@@ -484,6 +485,7 @@ export default function RecordScreen() {
         language,
         native,
       );
+      trackAction('island_created', language);
       follow(id);
     } catch (e) {
       // Refused for energy: the take stays in review and the sheet opens, so a refill or a pack can still build it.

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Echo Tail · User journeys</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #14181f; --ink2: #5b6472; --line: #e3e6eb;
+    --bar: #2a6fdb; --bar-soft: #d7e4f8; --stop: #d23c3c; --stop-soft: #fbe3e3; --ok: #1f8a4c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1217; --card: #171b22; --ink: #e9edf3; --ink2: #9aa4b2; --line: #2a303a;
+      --bar: #5b95f0; --bar-soft: #22324c; --stop: #f06a6a; --stop-soft: #3a2124; --ok: #4cc27f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 17px; margin: 0; flex: 1; }
+  header .sub { color: var(--ink2); font-weight: 400; }
+  select, button, input { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  main { padding: 20px 24px 60px; max-width: 1280px; margin: 0 auto; }
+  h2 { font-size: 15px; margin: 28px 0 4px; }
+  .hint { color: var(--ink2); font-size: 12.5px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .tile .n { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile .l { color: var(--ink2); font-size: 12.5px; }
+  .funnel .row { display: grid; grid-template-columns: 200px 1fr 120px; align-items: center; gap: 12px; padding: 3px 0; }
+  .funnel .lab { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .funnel .track { height: 18px; background: var(--bar-soft); border-radius: 4px; position: relative; }
+  .funnel .fill { height: 100%; background: var(--bar); border-radius: 4px; min-width: 2px; }
+  .funnel .num { font-variant-numeric: tabular-nums; }
+  .funnel .lost { color: var(--stop); font-size: 12px; margin-left: 6px; }
+  .stops { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .stop { text-align: left; padding: 10px; }
+  .stop .big { font-size: 22px; font-weight: 650; color: var(--stop); font-variant-numeric: tabular-nums; }
+  .stop .meta { color: var(--ink2); font-size: 12px; }
+  .shot { width: 100%; aspect-ratio: 9 / 19.5; border-radius: 14px; border: 1px solid var(--line); object-fit: cover; object-position: top; background: var(--bg); display: block; }
+  .shot.blank { display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; color: var(--ink2); font-size: 12px; background: repeating-linear-gradient(45deg, var(--bg), var(--bg) 8px, var(--card) 8px, var(--card) 16px); }
+  .stop .shot { margin-bottom: 8px; aspect-ratio: 9 / 12; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--ink2); font-weight: 500; font-size: 12.5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.user { cursor: pointer; }
+  tr.user:hover, tr.user.sel { background: var(--bar-soft); }
+  .mini { width: 34px; border-radius: 6px; aspect-ratio: 9 / 19.5; object-fit: cover; object-position: top; border: 1px solid var(--line); vertical-align: middle; margin-right: 8px; }
+  .mini.blank { display: inline-block; background: var(--bg); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; }
+  .pill.gone { background: var(--stop-soft); color: var(--stop); }
+  .pill.live { background: var(--bar-soft); color: var(--ink); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--ink2); }
+  #timeline { margin-top: 12px; }
+  .session { margin: 14px 0 22px; }
+  .session .head { color: var(--ink2); font-size: 12.5px; margin-bottom: 8px; }
+  .strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+  .step { flex: 0 0 120px; position: relative; }
+  .step .cap { font-size: 12px; margin-top: 4px; }
+  .step .dw { color: var(--ink2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .step.last .shot { outline: 3px solid var(--stop); outline-offset: 2px; }
+  .step.last .tag { position: absolute; top: 6px; left: 6px; background: var(--stop); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 6px; }
+  .step .tag.now { position: absolute; top: 6px; left: 6px; background: var(--bar); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--bar-soft); }
+  .chip.error { background: var(--stop-soft); color: var(--stop); }
+  .keybox { max-width: 420px; margin: 80px auto; }
+  .keybox input { width: 100%; margin: 10px 0; }
+  .empty { color: var(--ink2); padding: 12px 0; }
+  @media (max-width: 800px) { .tiles { grid-template-columns: repeat(2, 1fr); } .funnel .row { grid-template-columns: 120px 1fr 90px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Echo Tail <span class="sub">· User journeys</span></h1>
+  <select id="days" aria-label="Period">
+    <option value="7">Last 7 days</option>
+    <option value="30" selected>Last 30 days</option>
+    <option value="90">Last 90 days</option>
+    <option value="180">Last 180 days</option>
+  </select>
+  <button id="reload" type="button">Refresh</button>
+</header>
+<main id="main"></main>
+<script>
+"use strict";
+// The key comes in the URL fragment (never sent to a server) or is typed once; it stays in this browser only.
+const KEY_STORE = "journey-key";
+if (location.hash.length > 1) {
+  localStorage.setItem(KEY_STORE, decodeURIComponent(location.hash.slice(1)));
+  history.replaceState(null, "", location.pathname);
+}
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const base = location.pathname.replace(/\/$/, "");
+let selected = "";
+
+async function api(path) {
+  const res = await fetch(base + path, { headers: { "X-Journey-Key": localStorage.getItem(KEY_STORE) || "" } });
+  if (res.status === 403) { localStorage.removeItem(KEY_STORE); askKey("That key did not work."); throw new Error("bad key"); }
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+
+function askKey(note) {
+  $("main").innerHTML = `<div class="card keybox"><b>Dashboard key</b><p class="hint">${esc(note || "Paste the SHADOW_JOURNEY_KEY from the server's env.")}</p>
+    <input id="key" type="password" autocomplete="off"><button id="save" type="button">Open</button></div>`;
+  $("save").onclick = () => { localStorage.setItem(KEY_STORE, $("key").value.trim()); load(); };
+}
+
+function ago(iso) {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (s < 90) return "just now";
+  if (s < 5400) return Math.round(s / 60) + " min ago";
+  if (s < 129600) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) + " days ago";
+}
+function dur(s) {
+  if (s < 60) return Math.round(s) + " s";
+  if (s < 3600) return Math.floor(s / 60) + " min " + Math.round(s % 60) + " s";
+  return (s / 3600).toFixed(1) + " h";
+}
+function shot(info, cls = "shot") {
+  if (info && info.picture) return `<img class="${cls}" src="${esc(base + "/" + info.picture)}" alt="${esc(info.label)}" loading="lazy">`;
+  return `<div class="${cls} blank">${cls === "shot" ? esc(info ? info.label : "") : ""}</div>`;
+}
+function who(u) { return u.username ? "@" + esc(u.username) : `<span class="mono">${esc(u.install.slice(0, 8))}</span>`; }
+
+function render(d) {
+  const t = d.totals;
+  const top = d.funnel[0].reached || 1;
+  const funnel = d.funnel.map((f) => `<div class="row" title="${esc(f.label)}: ${f.reached} of ${top} installs (${Math.round((100 * f.reached) / top)}%)">
+      <div class="lab">${esc(f.label)}</div>
+      <div class="track"><div class="fill" style="width:${(100 * f.reached) / top}%"></div></div>
+      <div class="num">${f.reached}${f.lost ? `<span class="lost">−${f.lost}</span>` : ""}</div></div>`).join("");
+  const stops = d.screens.slice(0, 12).map((s) => `<div class="card stop">${shot(s)}
+      <div><b>${esc(s.label)}</b></div>
+      <div class="big">${s.gone}</div><div class="meta">left for good here</div>
+      <div class="meta">${s.exits} of ${s.views} visits ended here (${Math.round(100 * s.exit_rate)}%) · median ${dur(s.median_s)}</div></div>`).join("");
+  const errors = d.errors.length ? `<table><tr><th>Error</th><th>Detail</th><th>Screen</th><th class="num">Users</th><th class="num">Times</th></tr>
+      ${d.errors.map((e) => `<tr><td>${esc(e.name)}</td><td class="mono">${esc(e.detail)}</td><td>${esc(e.screen ? e.screen.label : "")}</td><td class="num">${e.installs}</td><td class="num">${e.count}</td></tr>`).join("")}</table>`
+    : `<div class="empty">No errors in this period.</div>`;
+  const users = d.users.map((u) => `<tr class="user${u.install === selected ? " sel" : ""}" data-install="${esc(u.install)}">
+      <td>${who(u)}</td><td>${esc(ago(u.last_at))}</td><td class="num">${u.sessions}</td><td>${esc(u.funnel)}</td>
+      <td>${u.last_screen ? shot(u.last_screen, "mini") + esc(u.last_screen.label) : ""}</td>
+      <td class="num">${u.errors || ""}</td>
+      <td>${u.gone ? '<span class="pill gone">left</span>' : '<span class="pill live">active</span>'}</td>
+      <td class="mono">${esc(u.platform)} ${esc(u.app_version)}</td></tr>`).join("");
+  $("main").innerHTML = `
+    <div class="tiles">
+      <div class="card tile"><div class="n">${t.installs}</div><div class="l">Installs seen</div></div>
+      <div class="card tile"><div class="n">${t.active_24h}</div><div class="l">Active in the last 24 h</div></div>
+      <div class="card tile"><div class="n">${t.sessions}</div><div class="l">Sessions</div></div>
+      <div class="card tile"><div class="n">${t.gone}</div><div class="l">Left (no visit in 3+ days)</div></div>
+      <div class="card tile"><div class="n">${t.errors}</div><div class="l">Errors shown to users</div></div>
+    </div>
+    <h2>First-run funnel</h2>
+    <p class="hint">Installs that reached each step or a later one. Red is how many stopped right before it.</p>
+    <div class="card funnel">${funnel}</div>
+    <h2>Where people stop</h2>
+    <p class="hint">The last screen people saw. The big number counts people who never came back after it.</p>
+    <div class="stops">${stops || '<div class="empty">No screens yet.</div>'}</div>
+    <h2>Errors</h2>
+    <div class="card">${errors}</div>
+    <h2>Every user</h2>
+    <p class="hint">Click a row to see that person's sessions screen by screen.</p>
+    <div class="card"><table><tr><th>User</th><th>Last seen</th><th class="num">Sessions</th><th>Furthest step</th><th>Last screen</th><th class="num">Errors</th><th>Status</th><th>App</th></tr>${users}</table>
+      <div id="timeline"></div></div>`;
+  document.querySelectorAll("tr.user").forEach((tr) => tr.addEventListener("click", () => openUser(tr.dataset.install)));
+  if (selected) openUser(selected);
+}
+
+async function openUser(install) {
+  selected = install;
+  document.querySelectorAll("tr.user").forEach((tr) => tr.classList.toggle("sel", tr.dataset.install === install));
+  const box = $("timeline");
+  box.innerHTML = `<div class="empty">Loading…</div>`;
+  const u = await api("/user/" + encodeURIComponent(install));
+  const n = u.sessions.length;
+  box.innerHTML = `<h2>${who(u)} · ${n} session${n === 1 ? "" : "s"} · <span class="mono">${esc(u.platform)} ${esc(u.app_version)}</span></h2>` +
+    u.sessions.slice().reverse().map((s, i) => {
+      const last = i === 0;
+      const strip = s.screens.map((v, j) => {
+        const end = last && j === s.screens.length - 1;
+        // Red only for someone who left; an active user's last screen is just where they are.
+        return `<div class="step${end && u.gone ? " last" : ""}">${shot(v)}${end ? `<span class="tag${u.gone ? "" : " now"}">${u.gone ? "Stopped here" : "Last screen"}</span>` : ""}
+          <div class="cap">${esc(v.label)}</div><div class="dw">${dur(v.dwell_s)}</div></div>`;
+      }).join("");
+      const chips = s.events.filter((e) => e.kind !== "session_start" && e.kind !== "session_end")
+        .map((e) => `<span class="chip${e.kind === "error" ? " error" : ""}" title="${esc(e.at)}">${esc(e.kind === "step" ? "guide: " + e.name : e.name)}${e.detail ? " · " + esc(e.detail) : ""}</span>`).join("");
+      return `<div class="session"><div class="head">${new Date(s.start).toLocaleString()} · ${dur(s.length_s)}</div>
+        <div class="strip">${strip || '<span class="empty">No screens.</span>'}</div><div class="chips">${chips}</div></div>`;
+    }).join("");
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function load() {
+  if (!localStorage.getItem(KEY_STORE)) return askKey();
+  $("main").innerHTML = `<div class="empty">Loading…</div>`;
+  try { render(await api("/data?days=" + $("days").value)); }
+  catch (e) { if (e.message !== "bad key") $("main").innerHTML = `<div class="empty">Could not load: ${esc(e.message)}</div>`; }
+}
+$("days").onchange = load;
+$("reload").onclick = load;
+load();
+</script>
+</body>
+</html>

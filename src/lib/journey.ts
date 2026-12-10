@@ -1,0 +1,212 @@
+/**
+ * User journeys: which screen is in front, the first-run steps, a few key
+ * actions and the errors a person saw, sent in small batches to our own
+ * backend (POST /shadow/journey) for the owner's journey dashboard.
+ *
+ * Nothing here carries what the learner typed or said. A screen is a route
+ * pattern (`/island/[id]`, never the id), an error is a status, a code and a
+ * path. Events wait in memory and go out every FLUSH_MS, when the queue is
+ * full, or when the app goes to the background; a batch that fails is kept
+ * (capped) and sent again with the next one.
+ */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import { randomUUID } from 'expo-crypto';
+import { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
+
+import { BASE, fetch } from '@/lib/api-http';
+import { headers } from '@/lib/api-core';
+import { deviceIdSync } from '@/lib/device';
+import { getSettingsSync, subscribeSettings } from '@/lib/settings';
+
+type Kind = 'screen' | 'step' | 'action' | 'error' | 'session_start' | 'session_end';
+type JourneyEvent = { seq: number; kind: Kind; name: string; detail: string; t: number };
+type Pending = { session: string; events: JourneyEvent[] };
+
+const STORE_KEY = 'journey-pending';
+const FLUSH_MS = 20_000;
+const FLUSH_AT = 40;
+const MAX_KEPT = 400;
+// Back after this long in the background counts as a new session.
+const SESSION_GAP_MS = 30 * 60_000;
+
+let session = '';
+let seq = 0;
+let queue: JourneyEvent[] = [];
+// Batches of earlier sessions (or a send that failed) waiting to go out.
+let pending: Pending[] = [];
+let route = '';
+let overlay = '';
+let backgroundAt = 0;
+let sending = false;
+let started = false;
+
+function push(kind: Kind, name: string, detail = ''): void {
+  if (!session) return;
+  queue.push({ seq: seq++, kind, name: name.slice(0, 80), detail: detail.slice(0, 160), t: Date.now() });
+  if (queue.length >= FLUSH_AT) void flush();
+}
+
+function newSession(): void {
+  if (queue.length) pending.push({ session, events: queue });
+  queue = [];
+  session = randomUUID().replace(/-/g, '').slice(0, 24);
+  seq = 0;
+  push('session_start', 'start');
+  const shown = overlay || route;
+  if (shown) push('screen', shown);
+}
+
+/** The route pattern for expo-router segments: groups dropped, `/` for the tabs' home. */
+export function routeName(segments: string[]): string {
+  const parts = segments.filter((s) => !(s.startsWith('(') && s.endsWith(')')));
+  return '/' + parts.join('/');
+}
+
+/** A screen came to the front. Repeats of the one already in front are ignored,
+ * and so is a route whose own step is already in front (`/onboarding` under
+ * `/onboarding#mic`): a child's effect runs before the layout's. */
+export function trackScreen(name: string): void {
+  if (!name || name === route || route.startsWith(name + '#')) return;
+  route = name;
+  if (!overlay) push('screen', name);
+}
+
+/** A sheet over the current screen (energy, support) opened or closed. Closing puts the screen under it back in front. */
+export function trackOverlay(name: string, open: boolean): void {
+  if (open && overlay !== name) {
+    overlay = name;
+    push('screen', name);
+  } else if (!open && overlay === name) {
+    overlay = '';
+    if (route) push('screen', route);
+  }
+}
+
+/** A key action: practice started, island built, purchase, share. */
+export function trackAction(name: string, detail = ''): void {
+  push('action', name, detail);
+}
+
+/** An error the person saw. `detail` is a status, a code and a path, never message text from the server. */
+export function trackError(name: string, detail = ''): void {
+  push('error', name, detail);
+}
+
+/** The request path of a failed call, without the host, the query or any id-like segment. */
+export function apiPath(url: string): string {
+  const path = url.replace(/^[a-z]+:\/\/[^/]+/i, '').split('?')[0] ?? '';
+  return path
+    .split('/')
+    .map((p) => (/\d/.test(p) && p.length > 6 ? ':id' : p))
+    .join('/')
+    .slice(0, 80);
+}
+
+async function flush(): Promise<void> {
+  if (sending || !BASE || !deviceIdSync()) return;
+  if (queue.length) {
+    pending.push({ session, events: queue });
+    queue = [];
+  }
+  if (!pending.length) return;
+  sending = true;
+  try {
+    while (pending.length) {
+      const next = pending[0];
+      const body = JSON.stringify({
+        install: deviceIdSync(),
+        session: next.session,
+        app_version: Constants.expoConfig?.version ?? '',
+        platform: Platform.OS,
+        events: next.events.slice(0, 100),
+      });
+      const res = await fetch(`${BASE}/journey`, {
+        method: 'POST',
+        headers: { ...headers(), 'Content-Type': 'application/json' },
+        body,
+      });
+      // A 4xx will never pass: drop it rather than retry forever.
+      if (!res.ok && res.status >= 500) break;
+      next.events = next.events.slice(100);
+      if (!next.events.length) pending.shift();
+    }
+  } catch {
+    // Offline: kept for the next flush.
+  } finally {
+    sending = false;
+  }
+}
+
+function trimPending(): void {
+  let total = 0;
+  for (let i = pending.length - 1; i >= 0; i--) {
+    total += pending[i].events.length;
+    if (total > MAX_KEPT) {
+      pending = pending.slice(i + 1);
+      break;
+    }
+  }
+}
+
+async function persist(): Promise<void> {
+  if (queue.length) {
+    pending.push({ session, events: queue });
+    queue = [];
+  }
+  trimPending();
+  await AsyncStorage.setItem(STORE_KEY, JSON.stringify(pending)).catch(() => undefined);
+}
+
+async function restore(): Promise<void> {
+  try {
+    const saved = JSON.parse((await AsyncStorage.getItem(STORE_KEY)) ?? '[]') as Pending[];
+    if (Array.isArray(saved)) pending = [...saved, ...pending];
+    await AsyncStorage.removeItem(STORE_KEY);
+  } catch {
+    // A broken saved queue is not worth a crash.
+  }
+}
+
+/** Starts journey tracking once, from the root layout after the device id is loaded. */
+export function startJourney(): () => void {
+  if (started) return () => undefined;
+  started = true;
+  newSession();
+  void restore().then(flush);
+  let step = getSettingsSync().guideStep;
+  const unsubscribe = subscribeSettings(() => {
+    const next = getSettingsSync().guideStep;
+    if (next !== step) {
+      step = next;
+      push('step', next);
+    }
+  });
+  const timer = setInterval(() => void flush(), FLUSH_MS);
+  const sub = AppState.addEventListener('change', (state) => {
+    if (state === 'active') {
+      if (backgroundAt && Date.now() - backgroundAt > SESSION_GAP_MS) newSession();
+      backgroundAt = 0;
+    } else if (state === 'background' && !backgroundAt) {
+      backgroundAt = Date.now();
+      push('session_end', 'background');
+      void flush().then(persist);
+    }
+  });
+  return () => {
+    started = false;
+    unsubscribe();
+    clearInterval(timer);
+    sub.remove();
+  };
+}
+
+/** Root layout hook: starts tracking when `ready`, and reports each route change. */
+export function useJourney(ready: boolean, segments: string[]): void {
+  useEffect(() => (ready ? startJourney() : undefined), [ready]);
+  const name = routeName(segments);
+  useEffect(() => {
+    if (ready) trackScreen(name);
+  }, [ready, name]);
+}

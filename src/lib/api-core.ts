@@ -8,6 +8,7 @@ import { BASE, TOKEN, fetch } from '@/lib/api-http';
 import { deviceIdSync } from '@/lib/device';
 import { t } from '@/lib/i18n';
 import { codeKey } from '@/lib/api-types';
+import { apiPath, trackError } from '@/lib/journey';
 
 /** The signed-in access token for URLs that cannot carry headers (the player,
  * Image), the same split the device id uses. Empty when signed out. */
@@ -77,6 +78,8 @@ export async function json<T>(res: Response): Promise<T> {
     // gateway error is neither: it arrives as a full HTML page.
     const detail = parseDetail(body);
     const code = detail && typeof detail === 'object' ? detail.code : null;
+    // journey: which call failed and how, never the body's text.
+    trackError('api', `${res.status} ${code ?? ''} ${apiPath(res.url)}`.replace(/\s+/g, ' '));
     if (detail && typeof detail === 'object') {
       const key = codeKey('api', detail.code);
       if (key) throw new ApiError(t(key, scalarsOf(detail)), res.status, code);

@@ -48,6 +48,7 @@ import {
   supportSheetOpen,
   useIapReady,
 } from '@/lib/iap';
+import { trackOverlay } from '@/lib/journey';
 import type { Key } from '@/locales/en';
 
 /** A label change: the label and its tag fade out, the text swaps, they fade in (180 ms in all). */
@@ -88,6 +89,7 @@ export function SupportSheetHost() {
   useEffect(() => {
     void initIap();
   }, []);
+  useEffect(() => trackOverlay('#support', open), [open]);
   return <SupportSheet open={open} onClose={closeSupportSheet} />;
 }
 
