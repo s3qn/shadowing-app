@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{name}} invited you to Echo Tail</title>
+<meta name="description" content="{{name}} invited you to {{what}} Get {{grant}} energy for your first island.">
+<meta property="og:title" content="{{name}} invited you to Echo Tail">
+<meta property="og:description" content="Say it in your language. Hear it in a natural voice. Say it back.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;color:#F0F2FA;background:#0B2430;min-height:100vh;display:flex;flex-direction:column}
+main{flex:1;display:flex;flex-direction:column;min-height:100vh}
+.sky{background:linear-gradient(180deg,#17183A,#1E2350);padding:56px 24px 0}
+.water{flex:1;display:flex;flex-direction:column;background:linear-gradient(180deg,#17434F,#0B2430);padding:0 24px calc(32px + env(safe-area-inset-bottom))}
+.sky>*,.water>*{max-width:30rem;width:100%;margin-left:auto;margin-right:auto}
+h1{font-size:34px;line-height:1.1;letter-spacing:-1px;font-weight:800;margin:0}
+h1 span{color:#FFD21F}
+.sub{color:rgba(240,242,250,0.72);margin:16px 0 0}
+.stage{position:relative;height:216px;margin-top:24px}
+.moon{position:absolute;left:50%;top:10px;width:200px;height:200px;margin-left:-100px;border-radius:50%;background:radial-gradient(circle at 40% 38%,#F4F7FB,#D5DEE8 70%,#C2CCD8);box-shadow:0 0 50px rgba(220,235,255,0.3)}
+.cat{position:absolute;left:50%;bottom:0;width:124px;margin-left:-62px}
+.line{position:absolute;left:-24px;right:-24px;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,rgba(200,235,255,0.7),transparent)}
+.grant{font-weight:600;font-size:17px;margin:28px 0 0}
+.gold{color:#FFC857}
+.spacer{flex:1;min-height:32px}
+.water .spacer{max-width:none}
+.cta{display:flex;align-items:center;justify-content:center;height:56px;border-radius:999px;background:#FFD21F;color:#16243A;font-weight:700;font-size:17px;text-decoration:none}
+.open{display:block;text-align:center;margin:16px 0 0;color:rgba(240,242,250,0.72);font-size:15px}
+.open a{color:#F0F2FA}
+</style>
+</head>
+<body>
+<main>
+<div class="sky">
+<h1>{{name}} invited you<br>to <span>{{what}}</span></h1>
+<p class="sub">Say it in your language. Hear it in a natural voice. Say it back.</p>
+<div class="stage"><div class="moon"></div><img class="cat" src="{{cat}}" alt=""><div class="line"></div></div>
+</div>
+<div class="water">
+<p class="grant"><span class="gold">+{{grant}} ⚡</span> for your first island</p>
+<div class="spacer"></div>
+<a class="cta" href="https://apps.apple.com/app/id6822075334">Get the app</a>
+<p class="open">Installed already? <a href="{{open}}">Open the invite in Echo Tail</a></p>
+</div>
+</main>
+</body>
+</html>

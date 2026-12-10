@@ -73,6 +73,7 @@ from routers import grammar as grammar_r
 from routers import youtube as youtube_r
 from routers import align as align_r
 from routers import repair as repair_r
+from routers import referral as referral_r
 from services import captions
 
 logging.basicConfig(
@@ -124,6 +125,7 @@ app.include_router(progress.router)
 app.include_router(review.router)
 app.include_router(repair_r.router)
 app.include_router(admin.router)
+app.include_router(referral_r.router)
 
 
 def _thread_pool_size(cores: int | None = None) -> int:

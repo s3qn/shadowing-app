@@ -16,12 +16,13 @@ import { en as record } from './record';
 import { en as rate } from './rate';
 import { en as review } from './review';
 import { en as settings } from './settings';
+import { en as share } from './share';
 import { en as video } from './video';
 import { en as wardrobe } from './wardrobe';
 
-const NAMESPACES = { admin, beforeAfter, common, drive, home, importFile, intro, leaderboard, player, playerIsland, playerTide, playerSheets, podcast, profile, rate, record, review, settings, video, wardrobe };
+const NAMESPACES = { admin, beforeAfter, common, drive, home, importFile, intro, leaderboard, player, playerIsland, playerTide, playerSheets, podcast, profile, rate, record, review, settings, share, video, wardrobe };
 
-export const en = { ...admin, ...beforeAfter, ...common, ...drive, ...home, ...importFile, ...intro, ...leaderboard, ...player, ...playerIsland, ...playerTide, ...playerSheets, ...podcast, ...profile, ...rate, ...record, ...review, ...settings, ...video, ...wardrobe };
+export const en = { ...admin, ...beforeAfter, ...common, ...drive, ...home, ...importFile, ...intro, ...leaderboard, ...player, ...playerIsland, ...playerTide, ...playerSheets, ...podcast, ...profile, ...rate, ...record, ...review, ...settings, ...share, ...video, ...wardrobe };
 
 // Spreading hides a collision: two namespaces claiming the same key leaves the
 // later one's wording everywhere, silently and only in the app, since both

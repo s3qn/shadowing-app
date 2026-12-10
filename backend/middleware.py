@@ -54,6 +54,14 @@ PUBLIC_PATHS = (
 )
 
 
+# v1.1 invites: the landing page a friend opens from an invite link is public.
+_INVITE_PAGE = re.compile(r"^/shadow/i/[A-Za-z0-9_]{1,40}$")
+
+
+def _public_invite(path: str) -> bool:
+    return bool(_INVITE_PAGE.match(path))
+
+
 # device-scope: middleware
 class DeviceGuard:
     """Pure ASGI middleware, not BaseHTTPMiddleware: background tasks and
@@ -69,7 +77,7 @@ class DeviceGuard:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        if scope["method"] == "OPTIONS" or scope["path"] in PUBLIC_PATHS:
+        if scope["method"] == "OPTIONS" or scope["path"] in PUBLIC_PATHS or _public_invite(scope["path"]):
             await self.app(scope, receive, send)
             return
         # Dev upload page and API: opened in a plain browser, no device id or

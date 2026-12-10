@@ -282,6 +282,17 @@ export function SessionCelebration({ c, levelUp }: Props) {
     clearCelebration();
     clearLevelUp();
   };
+  // v1.1 share and invite: close the summary, then open the screen over Home.
+  const shareLine = stage === 'summary' && c?.recap ? bestLine(c.recap.lines) : null;
+  const leaveTo = (href: '/invite' | { pathname: '/share'; params: Record<string, string> }) => {
+    done();
+    router.push(href);
+  };
+  const openShare = () => {
+    if (!shareLine || !c) return;
+    const score = c.avgScore ?? shareLine.score;
+    leaveTo({ pathname: '/share', params: { text: shareLine.text, en: shareLine.en, score: score === null ? '' : String(score), streak: String(c.streak) } });
+  };
   const toNextLine = (into: number, toNext: number, l: number) =>
     toNext > 0 ? [`${into.toLocaleString(locale)} / ${(into + toNext).toLocaleString(locale)}`, t('summary.toNext', { n: toNext.toLocaleString(locale), l: l + 1 })] : ['', t('summary.top')];
   const shown = leveled && c ? c.before : c?.after;
@@ -311,7 +322,13 @@ export function SessionCelebration({ c, levelUp }: Props) {
           <Text style={[styles.title, dir.writing]}>{levelOnly ? (hoursOnly ? t('summary.newItem') : t('summary.levelWord')) : t('summary.title')}</Text>
           {levelOnly ? null : <Text style={[styles.sub, dir.writing]}>{t('summary.sub')}</Text>}
         </View>
-        <View style={styles.closeSpacer} />
+        {shareLine ? (
+          <Pressable style={styles.close} onPress={openShare} accessibilityRole="button" accessibilityLabel={t('share.open')} hitSlop={8}>
+            <Text style={styles.closeGlyph}>↑</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.closeSpacer} />
+        )}
       </View>
 
       {stage === 'summary' && c?.recap ? (
@@ -319,6 +336,7 @@ export function SessionCelebration({ c, levelUp }: Props) {
           <Animated.Text style={[styles.flourish, dir.content, floStyle]}>{cheer.done}</Animated.Text>
           {scoreHero ? <View style={styles.hero}>{scoreHero}</View> : null}
           <Summary lines={c.recap.lines} seconds={c.recap.seconds} />
+          <InviteRow onPress={() => leaveTo('/invite')} />
           {c.offline ? <Text style={[styles.caption, dir.text, { marginTop: 14 }]}>{t('summary.syncLater')}</Text> : null}
         </ScrollView>
       ) : (
@@ -433,6 +451,28 @@ export function SessionCelebration({ c, levelUp }: Props) {
   );
 }
 
+/** The session's best scored line with text: the Best line panel and the share card's sentence. */
+function bestLine(lines: RecapLine[]): RecapLine | null {
+  return lines.reduce<RecapLine | null>((b, l) => (l.score !== null && l.text && (!b || l.score > (b.score ?? -1)) ? l : b), null);
+}
+
+/** v1.1, mock F1: one row under the summary that opens the invite screen. */
+function InviteRow({ onPress }: { onPress: () => void }) {
+  const { t } = useT();
+  const dir = useDir();
+  return (
+    <GlassPanel radius={20} style={styles.invite}>
+      <View style={[styles.inviteRow, dir.row]}>
+        <View style={styles.fill}>
+          <Text style={[styles.pjTitle, dir.text]}>{t('invite.row')}</Text>
+          <Text style={[styles.caption, dir.text]}>{t('invite.rowSub', { n: 30 })}</Text>
+        </View>
+        <PrismButton shape="pill" verb="tools" flat label={t('invite.rowButton')} onPress={onPress} />
+      </View>
+    </GlassPanel>
+  );
+}
+
 /** Frame 1 below the hero: counts, the project mix, per-project rows and the best line. */
 function Summary({ lines, seconds }: { lines: RecapLine[]; seconds: number }) {
   const { t } = useT();
@@ -448,7 +488,7 @@ function Summary({ lines, seconds }: { lines: RecapLine[]; seconds: number }) {
     }
     return [...by.values()];
   }, [lines]);
-  const best = lines.reduce<RecapLine | null>((b, l) => (l.score !== null && l.text && (!b || l.score > (b.score ?? -1)) ? l : b), null);
+  const best = bestLine(lines);
   const stat = (n: string, label?: string) => (
     <Text style={styles.statText}>
       <Text style={styles.statNum}>{n}</Text>
@@ -716,6 +756,8 @@ const styles = StyleSheet.create({
   tile: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1 },
   levelRow: { marginTop: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   closeSpacer: { width: 36, height: 36 },
+  invite: { marginTop: 16 },
+  inviteRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
   bodyCentred: { justifyContent: 'center', alignItems: 'center', paddingTop: 0, paddingBottom: 160 },
   rewardBig: { flexDirection: 'column', marginTop: 0, paddingVertical: 24, paddingHorizontal: 24, gap: 16 },
   rewardText: { alignItems: 'center' },

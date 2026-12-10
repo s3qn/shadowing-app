@@ -293,6 +293,10 @@ export default function RootLayout() {
         <Stack.Screen name="settings/app-language" options={{ title: t('settings.appLanguage') }} />
         <Stack.Screen name="before-after" options={{ title: t('beforeAfter.title') }} />
         <Stack.Screen name="review" options={{ title: t('review.title') }} />
+        {/* v1.1 share card and invites: they draw their own header and close button. */}
+        <Stack.Screen name="share" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="invite" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="i/[name]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         {/* Dev-only screen, excluded from the app-language inventory. */}
         <Stack.Screen name="prism-lab" options={{ title: t('title.prismLab') }} />
         <Stack.Screen name="cat-lab" options={{ title: t('title.catLab') }} />

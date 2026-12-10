@@ -134,9 +134,15 @@ export function energyLevel(left: number, e: Energy | null): EnergyLevel {
   return left <= 0 ? 'empty' : left < energyLow(e) ? 'low' : 'full';
 }
 
+/** Whether a friend's invite has the meter on unlimited right now. */
+export function unlimitedNow(e: Energy | null, now = Date.now()): boolean {
+  const at = e?.unlimited_until ? Date.parse(e.unlimited_until) : NaN;
+  return Number.isFinite(at) && at > now;
+}
+
 /** Whether an AI action of this kind can run. Metering off or the owner always can. */
 export function canAfford(e: Energy | null, kind: EnergyKind): boolean {
-  if (!e || !e.on || e.owner) return true;
+  if (!e || !e.on || e.owner || unlimitedNow(e)) return true;
   return e.daily_left + e.granted_left >= priceOf(e, kind);
 }
 

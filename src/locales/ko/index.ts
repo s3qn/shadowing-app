@@ -17,7 +17,8 @@ import { ko as record } from './record';
 import { ko as rate } from './rate';
 import { ko as review } from './review';
 import { ko as settings } from './settings';
+import { ko as share } from './share';
 import { ko as video } from './video';
 import { ko as wardrobe } from './wardrobe';
 
-export const ko = { ...admin, ...beforeAfter, ...common, ...drive, ...home, ...importFile, ...intro, ...leaderboard, ...playerIsland, ...playerSheets, ...playerTide, ...player, ...podcast, ...profile, ...rate, ...record, ...review, ...settings, ...video, ...wardrobe } satisfies Record<Key, string>;
+export const ko = { ...admin, ...beforeAfter, ...common, ...drive, ...home, ...importFile, ...intro, ...leaderboard, ...playerIsland, ...playerSheets, ...playerTide, ...player, ...podcast, ...profile, ...rate, ...record, ...review, ...settings, ...share, ...video, ...wardrobe } satisfies Record<Key, string>;

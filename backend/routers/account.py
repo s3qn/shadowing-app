@@ -7,6 +7,7 @@ import accounts
 import beta
 import dependencies
 import progression_shop
+import referral
 import review_deck
 import schedule
 import store
@@ -21,6 +22,7 @@ def _erase_owner(owner: str) -> None:
     for island in store.list_islands(owner):
         store.delete_island(island["id"])
     store_energy.delete_owner_rows(owner)
+    referral.delete_owner_rows(owner)
     schedule.delete_owner(owner)
     progression_shop.delete_owner(owner)
     user_profile.delete_owner(owner)
