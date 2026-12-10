@@ -146,6 +146,8 @@ export const pt = {
   'islandError.not_understood': 'Não conseguimos entender essa gravação. Tente de novo num lugar mais silencioso, um pouco mais perto do microfone.',
   'islandError.voice_no_audio': 'A voz não produziu áudio.',
   'islandError.say_unclear': 'Não entendi. Diga de novo.',
+  'islandError.ai_budget': 'O limite de IA foi atingido por enquanto, então não foi possível criar. Sua gravação estava boa e nada foi cobrado. Tente de novo mais tarde.',
+  'islandError.ai_paused': 'A criação com IA está pausada por enquanto. Sua gravação estava boa e nada foi cobrado. Tente de novo mais tarde.',
   'islandError.audio_undecodable': 'Não foi possível decodificar o áudio.',
   'islandError.no_line_cut': 'Não foi possível cortar nenhuma frase.',
   'islandError.media_undecodable': 'Não foi possível decodificar a mídia.',

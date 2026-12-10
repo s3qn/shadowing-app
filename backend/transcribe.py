@@ -30,11 +30,92 @@ log = logging.getLogger(__name__)
 WHISPER_MODEL_SIZE = os.getenv("WHISPER_MODEL", "medium")
 WHISPER_DEVICE = "cpu"
 WHISPER_COMPUTE_TYPE = "int8"
-# Two CTranslate2 workers share one copy of the weights (measured: same RSS
-# as one), so a take's few seconds of decoding run beside an import's long
-# transcription instead of queueing behind each of its 30 s windows. Each
-# worker uses 4 threads; this box has 8 cores.
-WHISPER_WORKERS = 2
+# CTranslate2 workers share one copy of the weights, so each extra worker
+# costs only its decode buffers, not another model. One take decodes fastest
+# on about two threads; more threads per take left half of an 8-core box idle
+# in the 2026-12-10 load test (2 workers x 4 threads, 330-490% of 800% CPU).
+# So the default is one worker per two cores, capped by free RAM, each with
+# cores / workers threads. SHADOW_WHISPER_WORKERS and SHADOW_WHISPER_THREADS
+# override either.
+WORKER_RAM_MB = 300
+# RAM kept free for the model itself, the rest of the backend and VOICEVOX.
+RAM_RESERVE_MB = 3000
+MAX_DEFAULT_WORKERS = 6
+
+
+def _cores() -> int:
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except (AttributeError, OSError):
+        return max(1, os.cpu_count() or 1)
+
+
+def _available_ram_mb() -> int | None:
+    """MemAvailable from /proc/meminfo, or None off Linux."""
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def default_workers(cores: int, ram_mb: int | None) -> int:
+    """One worker per two cores, at most MAX_DEFAULT_WORKERS, and only as
+    many as the RAM above RAM_RESERVE_MB can hold. Never under 1."""
+    workers = min(MAX_DEFAULT_WORKERS, max(1, cores // 2))
+    if ram_mb is not None:
+        workers = min(workers, max(1, (ram_mb - RAM_RESERVE_MB) // WORKER_RAM_MB))
+    return max(1, workers)
+
+
+def _env_int(name: str) -> int | None:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        log.warning("%s=%r is not a whole number, using the default", name, raw)
+        return None
+    if value < 1:
+        log.warning("%s=%r is under 1, using the default", name, raw)
+        return None
+    return value
+
+
+def pool_size(cores: int | None = None, ram_mb: int | None = None) -> tuple[int, int]:
+    """(workers, threads per worker) for the default model, env first."""
+    cores = cores or _cores()
+    workers = _env_int("SHADOW_WHISPER_WORKERS") or default_workers(
+        cores, ram_mb if ram_mb is not None else _available_ram_mb())
+    threads = _env_int("SHADOW_WHISPER_THREADS") or max(1, cores // workers)
+    return workers, threads
+
+
+WHISPER_WORKERS, WHISPER_THREADS = pool_size()
+
+# --- queue guard ---
+# Whisper calls running or waiting for a worker. A take only needs whisper for
+# its content part: when this many calls are already in line per worker, a
+# take is scored on timing and pitch alone instead of waiting minutes for a
+# free worker. SHADOW_ASR_QUEUE_PER_WORKER=0 turns the guard off.
+QUEUE_PER_WORKER = int(os.getenv("SHADOW_ASR_QUEUE_PER_WORKER", "3") or 0)
+_INFLIGHT = 0
+_INFLIGHT_LOCK = threading.Lock()
+
+
+def inflight() -> int:
+    return _INFLIGHT
+
+
+def busy() -> bool:
+    """True when the whisper queue is deep enough that an optional
+    transcription (a take's content check) should be skipped."""
+    if QUEUE_PER_WORKER <= 0:
+        return False
+    return _INFLIGHT >= WHISPER_WORKERS * QUEUE_PER_WORKER
 
 HE_MODEL_ID = "ivrit-ai/whisper-large-v3-turbo-ct2"
 # The Hebrew model is about 1.0-1.1 GB resident, so it unloads after this much
@@ -72,21 +153,24 @@ def _get_model(name: str = "medium"):
 
         start = time.monotonic()
         if name == "he":
-            size, workers = HE_MODEL_ID, 1
+            size, workers, threads = HE_MODEL_ID, 1, 0
         else:
-            size, workers = WHISPER_MODEL_SIZE, WHISPER_WORKERS
+            size, workers, threads = WHISPER_MODEL_SIZE, WHISPER_WORKERS, WHISPER_THREADS
         model = WhisperModel(
             size,
             device=WHISPER_DEVICE,
             compute_type=WHISPER_COMPUTE_TYPE,
             num_workers=workers,
+            cpu_threads=threads,
         )
         _MODELS[name] = model
         log.info(
-            "whisper loaded (%s/%s/%s) in %.1fs",
+            "whisper loaded (%s/%s/%s, %d workers x %d threads) in %.1fs",
             size,
             WHISPER_DEVICE,
             WHISPER_COMPUTE_TYPE,
+            workers,
+            threads,
             time.monotonic() - start,
         )
     return model
@@ -334,7 +418,10 @@ def transcribe(
     `model="he"` uses the ivrit Hebrew model; if it cannot load, the default
     model runs with language="he" instead.
     """
+    global _INFLIGHT
     he_used = False
+    with _INFLIGHT_LOCK:
+        _INFLIGHT += 1
     try:
         if not audio_path.exists():
             log.warning("transcribe: missing file %s", audio_path)
@@ -440,5 +527,7 @@ def transcribe(
         log.exception("transcribe failed for %s", audio_path)
         return {"ok": False, "text": "", "language": "", "segments": [], "words": []}
     finally:
+        with _INFLIGHT_LOCK:
+            _INFLIGHT -= 1
         if he_used:
             _he_end()

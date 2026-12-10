@@ -146,6 +146,8 @@ export const fr = {
   'islandError.not_understood': "Nous n'avons pas compris cet enregistrement. Réessayez dans un endroit plus calme, un peu plus près du micro.",
   'islandError.voice_no_audio': 'La voix n\'a produit aucun audio.',
   'islandError.say_unclear': 'Je n\'ai pas compris. Redis-le.',
+  'islandError.ai_budget': 'La limite d\'IA est atteinte pour le moment, la création n\'a donc pas pu se faire. Ton enregistrement était bon et rien n\'a été décompté. Réessaie plus tard.',
+  'islandError.ai_paused': 'La création par IA est en pause pour le moment. Ton enregistrement était bon et rien n\'a été décompté. Réessaie plus tard.',
   'islandError.audio_undecodable': 'L\'audio n\'a pas pu être décodé.',
   'islandError.no_line_cut': 'Aucune phrase n\'a pu être découpée.',
   'islandError.media_undecodable': 'Le média n\'a pas pu être décodé.',

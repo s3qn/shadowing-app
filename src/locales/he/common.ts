@@ -160,6 +160,8 @@ export const he = {
   'islandError.not_understood': 'לא הצלחנו להבין את ההקלטה. נסו שוב במקום שקט יותר, קרוב קצת יותר למיקרופון.',
   'islandError.voice_no_audio': 'הקול לא הפיק שמע.',
   'islandError.say_unclear': 'לא קלטתי. אמרו את זה שוב.',
+  'islandError.ai_budget': 'הגענו כרגע למגבלת ה-AI, ולכן לא הצלחנו ליצור את זה. ההקלטה הייתה בסדר ושום דבר לא נוכה. נסו שוב מאוחר יותר.',
+  'islandError.ai_paused': 'היצירה עם AI מושהית כרגע. ההקלטה הייתה בסדר ושום דבר לא נוכה. נסו שוב מאוחר יותר.',
   'islandError.audio_undecodable': 'לא הצלחנו לפענח את השמע.',
   'islandError.no_line_cut': 'לא הצלחנו לחתוך שורה.',
   'islandError.media_undecodable': 'לא הצלחנו לפענח את המדיה.',

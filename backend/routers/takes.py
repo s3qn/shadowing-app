@@ -320,7 +320,8 @@ def _bl51_total(score: dict, analysis: dict, take_path: Path, line_text: str, la
     """Adds total, parts, heard and totalNote to a take's score: whisper's
     reading of the take against the line, blended with timing and pitch.
     `echo_left` (the take still holds the played line) skips whisper and
-    leaves content out of the blend. Never raises."""
+    leaves content out of the blend, as does a full whisper queue
+    (`transcribe.busy`, marked `contentSkipped: "busy"`). Never raises."""
     import take_content
 
     out = dict(score)
@@ -329,7 +330,13 @@ def _bl51_total(score: dict, analysis: dict, take_path: Path, line_text: str, la
             out.update(total=None, parts={"content": None, "timing": None, "pitch": None},
                        heard="", totalNote=out["note"])
             return out
-        heard = {"ok": False} if echo_left else transcribe.transcribe(take_path, language=language, fast=True)
+        # A full whisper queue would hold the score for minutes: score timing
+        # and pitch now, the same blend as a take with echo left in it.
+        skipped = not echo_left and transcribe.busy()
+        if skipped:
+            log.warning("take content check skipped: %d whisper calls in line", transcribe.inflight())
+        heard = ({"ok": False} if echo_left or skipped
+                 else transcribe.transcribe(take_path, language=language, fast=True))
         content = None
         if heard.get("ok"):
             content = take_content.content_score(line_text, heard.get("text", ""), language)
@@ -342,6 +349,8 @@ def _bl51_total(score: dict, analysis: dict, take_path: Path, line_text: str, la
             heard=heard.get("text", "") if heard.get("ok") else "",
             totalNote="" if total is not None else "Could not hear the words",
         )
+        if skipped:
+            out["contentSkipped"] = "busy"
     except Exception:
         log.exception("take total failed")
         out.update(total=None, parts={"content": None, "timing": None, "pitch": None},

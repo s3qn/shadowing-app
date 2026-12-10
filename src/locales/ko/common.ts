@@ -150,6 +150,8 @@ export const ko = {
   'islandError.not_understood': '녹음을 알아듣지 못했어요. 더 조용한 곳에서 마이크에 조금 더 가까이 대고 다시 시도해 보세요.',
   'islandError.voice_no_audio': '음성 오디오가 만들어지지 않았어요.',
   'islandError.say_unclear': '잘 듣지 못했어요. 다시 말해 주세요.',
+  'islandError.ai_budget': '지금은 AI 사용 한도에 도달해서 만들 수 없었어요. 녹음은 문제없고 차감된 것도 없어요. 잠시 후 다시 시도해 주세요.',
+  'islandError.ai_paused': 'AI 만들기가 잠시 멈춰 있어요. 녹음은 문제없고 차감된 것도 없어요. 잠시 후 다시 시도해 주세요.',
   'islandError.audio_undecodable': '오디오를 읽을 수 없어요.',
   'islandError.no_line_cut': '문장을 자르지 못했어요.',
   'islandError.media_undecodable': '미디어를 읽을 수 없어요.',

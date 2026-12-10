@@ -150,6 +150,8 @@ export const ja = {
   'islandError.not_understood': '録音を聞き取れませんでした。もう少し静かな場所で、マイクに少し近づいてもう一度お試しください。',
   'islandError.voice_no_audio': '音声が生成されませんでした。',
   'islandError.say_unclear': '聞き取れませんでした。もう一度話してください。',
+  'islandError.ai_budget': 'AIの利用上限に達したため、作成できませんでした。録音に問題はなく、消費もありません。しばらくしてからもう一度お試しください。',
+  'islandError.ai_paused': 'AIでの作成は一時停止中です。録音に問題はなく、消費もありません。しばらくしてからもう一度お試しください。',
   'islandError.audio_undecodable': '音声を読み取れませんでした。',
   'islandError.no_line_cut': '文を切り出せませんでした。',
   'islandError.media_undecodable': 'メディアを読み取れませんでした。',

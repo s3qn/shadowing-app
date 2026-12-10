@@ -153,6 +153,8 @@ export const en = {
   'islandError.not_understood': "We couldn't understand that recording. Try again in a quieter place, a little closer to the mic.",
   'islandError.voice_no_audio': 'The voice produced no audio.',
   'islandError.say_unclear': 'I did not catch that. Say it again.',
+  'islandError.ai_budget': 'The AI limit has been reached for now, so this could not be built. Your recording was fine and nothing was charged. Try again later.',
+  'islandError.ai_paused': 'AI building is paused for now. Your recording was fine and nothing was charged. Try again later.',
   'islandError.audio_undecodable': 'The audio could not be decoded.',
   'islandError.no_line_cut': 'No line could be cut.',
   'islandError.media_undecodable': 'The media could not be decoded.',

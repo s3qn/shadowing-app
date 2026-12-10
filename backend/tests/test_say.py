@@ -23,6 +23,7 @@ import media
 import store
 
 AUTH = f"Bearer {config.SHADOW_TOKEN}"
+REAL_SAY_LINES = generate.say_lines
 JA_VOICE = 3
 ES_VOICE = 10011
 HE_WEATHER = "היום מזג האוויר יפה, אז אלך לטייל."
@@ -307,6 +308,25 @@ def test_unclear_fails_with_say_unclear_and_refunds_the_slot(pipeline, monkeypat
     assert island["status"] == "failed"
     assert island["error_code"] == "say_unclear"
     assert island["lines"] == []
+    assert store.count_builds_today(dev, "say") == 0
+
+
+def test_spend_cap_fails_with_ai_budget_not_say_unclear(pipeline, monkeypatch):
+    """The capacity test's bug: a dollar-capped LLM answered None and the
+    person was told to say it again. Real say_lines, real cap check."""
+    import store_llm
+
+    monkeypatch.setattr(main.generate, "say_lines", REAL_SAY_LINES)
+    monkeypatch.setenv("SHADOW_LLM", "api")
+    monkeypatch.setattr(llm, "_client", lambda: object())
+    monkeypatch.setattr(llm, "_call_api", lambda *a, **k: pytest.fail("the API was called past the cap"))
+    monkeypatch.setattr(llm, "_pause_check", lambda: False)
+    monkeypatch.setattr(llm, "DAILY_USD", 1.0)
+    store_llm.log_llm_call("say", "m", 0, 0, 1.5, True, "")
+    dev = _device()
+    island = store.get_island(_post(dev)["id"])
+    assert island["status"] == "failed"
+    assert island["error_code"] == "ai_budget"
     assert store.count_builds_today(dev, "say") == 0
 
 

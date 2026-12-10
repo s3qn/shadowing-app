@@ -126,6 +126,30 @@ app.include_router(repair_r.router)
 app.include_router(admin.router)
 
 
+def _thread_pool_size(cores: int | None = None) -> int:
+    """Threads behind asyncio.to_thread. Python's default, cores + 4 (12 on
+    the 8-core box), is shared by store reads, whisper calls waiting for a
+    worker and 25 s LLM calls, so under load a take's quick store read
+    queued behind other people's Says. Most of these threads only wait.
+    SHADOW_THREADS overrides."""
+    raw = os.getenv("SHADOW_THREADS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(32, 4 * (cores or os.cpu_count() or 1))
+
+
+@app.on_event("startup")
+async def _bigger_thread_pool() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    size = _thread_pool_size()
+    asyncio.get_running_loop().set_default_executor(
+        ThreadPoolExecutor(max_workers=size, thread_name_prefix="shadow-io"))
+    log.info("thread pool: %d threads; whisper: %d workers x %d threads, queue guard at %d",
+             size, transcribe.WHISPER_WORKERS, transcribe.WHISPER_THREADS,
+             transcribe.WHISPER_WORKERS * transcribe.QUEUE_PER_WORKER)
+
+
 @app.on_event("startup")
 def _startup() -> None:
     store.init()

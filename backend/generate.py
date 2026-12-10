@@ -367,6 +367,14 @@ def _say_key(transcript: str, learning: str, native: str, register: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def _blocked(empty: dict) -> dict:
+    """An empty reply, marked `"blocked": "ai_budget" | "ai_paused"` when the
+    model was never asked (spend cap or the ai_jobs switch), so the build can
+    say so instead of blaming the recording."""
+    reason = llm.blocked_reason()
+    return {**empty, "blocked": reason} if reason else empty
+
+
 def say_lines(transcript: str, learning: str = "ja", native: str = "he",
               register: str = "polite") -> dict:
     """One sentence said in `native`, back as the line(s) to shadow in
@@ -376,7 +384,8 @@ def say_lines(transcript: str, learning: str = "ja", native: str = "he",
 
     Returns {"intent": str, "title": str, "lines": [{"ja","kana","romaji","en"}]}.
     An empty transcript, a failed call or a refused reply gives no lines;
-    never raises.
+    a call the spend cap or the ai_jobs switch refused also carries
+    `"blocked"` (see `_blocked`). Never raises.
     """
     transcript = (transcript or "").strip()
     empty = {"intent": "unclear", "title": "", "lines": []}
@@ -409,7 +418,7 @@ def say_lines(transcript: str, learning: str = "ja", native: str = "he",
     )
     parsed = llm.complete(prompt, SAY_SCHEMA, tag="say", timeout=TIMEOUT_S)
     if not isinstance(parsed, dict):
-        return empty
+        return _blocked(empty)
 
     intent = parsed.get("intent")
     if intent not in SAY_INTENTS:
@@ -521,7 +530,7 @@ def generate_lines(transcript: str, complexity: str = "simple", count: int = 8,
 
     parsed = llm.complete(prompt, LINES_SCHEMA, tag="generate", timeout=TIMEOUT_S)
     if parsed is None:
-        return {"title": "", "lines": []}
+        return _blocked({"title": "", "lines": []})
     if parsed.get("unclear") is True:
         log.info("generate: the model called the transcript unclear")
         return {"title": "", "lines": [], "unclear": True}
@@ -672,7 +681,7 @@ def generate_grammar(point: dict, seed: list[dict] | None = None, register: str 
     )
     parsed = llm.complete(prompt, LINES_SCHEMA, tag="generate", timeout=TIMEOUT_S)
     if parsed is None:
-        return {"title": "", "lines": []}
+        return _blocked({"title": "", "lines": []})
     lines = []
     for item in parsed.get("lines") or []:
         line = _ja_line(item, seed) if isinstance(item, dict) else None

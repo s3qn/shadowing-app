@@ -152,6 +152,8 @@ export const ar = {
   'islandError.not_understood': 'لم نتمكن من فهم هذا التسجيل. حاول مرة أخرى في مكان أهدأ وأقرب قليلًا إلى الميكروفون.',
   'islandError.voice_no_audio': 'لم ينتج الصوت أي مقطع.',
   'islandError.say_unclear': 'لم أسمع جيدًا. قلها مرة أخرى.',
+  'islandError.ai_budget': 'تم بلوغ حد الذكاء الاصطناعي حاليًا، لذلك تعذّر الإنشاء. تسجيلك كان جيدًا ولم يُخصم شيء. حاول مرة أخرى لاحقًا.',
+  'islandError.ai_paused': 'الإنشاء بالذكاء الاصطناعي متوقف مؤقتًا. تسجيلك كان جيدًا ولم يُخصم شيء. حاول مرة أخرى لاحقًا.',
   'islandError.audio_undecodable': 'تعذّر فك ترميز الصوت.',
   'islandError.no_line_cut': 'تعذّر اقتطاع أي جملة.',
   'islandError.media_undecodable': 'تعذّر فك ترميز الوسائط.',

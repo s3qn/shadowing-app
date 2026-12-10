@@ -85,3 +85,20 @@ def test_dead_failed_island_is_hidden_from_home():
     store.set_failed(island_id, "x", "not_understood")
     listed = islands_r.list_islands(authorization=AUTH, device="", x_shadow_device=dev)
     assert island_id not in [r["id"] for r in listed]
+
+
+@pytest.mark.parametrize("reason", ["ai_budget", "ai_paused"])
+def test_a_refused_llm_call_is_its_own_code_and_free(monkeypatch, reason):
+    """The spend cap or the ai_jobs switch refusing the call is not a
+    generation failure: the island says why, and the build is refunded."""
+    monkeypatch.setattr(main.transcribe, "transcribe",
+                        lambda *a, **k: {"ok": True, "text": "きのう公園へ行きました", "language": "ja",
+                                         "no_speech_prob": 0.01, "avg_logprob": -0.2})
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: None)
+    monkeypatch.setattr(llm, "blocked_reason", lambda: reason)
+    dev, island_id, wav = _voice_island()
+    _run_charged(dev, island_id, wav)
+    island = store.get_island(island_id)
+    assert island["status"] == "failed" and island["error_code"] == reason
+    assert island["error"] == build.AI_BLOCKED_MSG[reason]
+    assert store.count_builds_today(dev, "create") == 0
