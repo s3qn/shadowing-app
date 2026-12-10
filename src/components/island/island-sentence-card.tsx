@@ -4,7 +4,7 @@
 // down; `memo` gives the card the same containment the route's useMemo had.
 import { type ComponentProps, memo, type ReactNode, type RefObject } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-import { GestureDetector, type ScrollView } from 'react-native-gesture-handler';
+import { GestureDetector, type LegacyComposedGesture, type LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 
 import { Frost } from '@/components/frost';
@@ -27,6 +27,7 @@ import type { wordPitches } from '@/lib/pitch';
 import type { ReadingMode } from '@/lib/settings';
 import type { useSlideReveal } from '@/lib/slide-reveal';
 import type { wordsKeptUp } from '@/lib/takes';
+import type { ViewInstance } from 'react-native';
 
 type Props = {
   line: Line;
@@ -58,16 +59,16 @@ type Props = {
   englishShown: boolean;
   t: TFn;
   /** The route's `sentenceGesture`: pan, swipe and tap over the words. */
-  gesture: ComponentProps<typeof GestureDetector>['gesture'];
+  gesture: LegacyComposedGesture | ReturnType<typeof useSlideReveal>['gesture'];
   /** The route's `cardDragStyle`: the rubber-band drag, driven on the UI thread. */
   dragStyle: ComponentProps<typeof Animated.View>['style'];
   jaReveal: ReturnType<typeof useSlideReveal>;
   enReveal: ReturnType<typeof useSlideReveal>;
   /** The guide's `lineCard` anchor: its ref, and the remeasure on layout. */
-  cardRef: RefObject<View | null>;
+  cardRef: RefObject<ViewInstance | null>;
   onCardLayout: () => void;
   /** The guide's `easyChip` anchor around the chip the route builds. */
-  chipRef: RefObject<View | null>;
+  chipRef: RefObject<ViewInstance | null>;
   onChipLayout: ComponentProps<typeof View>['onLayout'];
   easyChip: ReactNode;
   wordBoxes: RefObject<WordBoxes>;

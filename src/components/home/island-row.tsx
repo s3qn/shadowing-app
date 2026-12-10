@@ -35,6 +35,7 @@ import { useDownloadState } from '@/lib/offline-islands'; // offline-islands
 import { getSettingsSync } from '@/lib/settings';
 import { getRung } from '@/lib/speed-ladder';
 import { weakestLine, type LineTier } from '@/lib/takes';
+import type { ViewInstance } from 'react-native';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 // A long press holds this long before it counts, so it reads as deliberate
@@ -174,7 +175,7 @@ export const IslandRow = memo(function IslandRow({
   const dlState = useDownloadState(item.id); // offline-islands
   const pressed = useSharedValue(0);
   const reducedMotion = useReducedMotion();
-  const cardRef = useRef<View>(null);
+  const cardRef = useRef<ViewInstance>(null);
   const showLanterns = !busy && item.status !== 'failed';
   const weakest = tiers ? weakestLine(tiers) : -1;
 

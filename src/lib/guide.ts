@@ -4,6 +4,7 @@ import { BackHandler, type View } from 'react-native';
 
 import { progressNow, type Progress } from '@/lib/progression';
 import { type GuideStep, getSettingsSync, setGuideStep as saveStep, subscribeSettings } from '@/lib/settings';
+import type { ViewInstance } from 'react-native';
 
 export type { GuideStep };
 
@@ -80,7 +81,7 @@ export function useGuideAnchors(): Partial<Record<GuideKey, GuideBox>> {
  * the control; the box comes from measureInWindow, so it is right inside a Modal.
  */
 export function useGuideAnchor(key: GuideKey, active: boolean) {
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewInstance>(null);
   const measure = useCallback((done?: (ok: boolean) => void) => {
     if (!active) return;
     const view = ref.current;

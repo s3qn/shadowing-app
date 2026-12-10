@@ -32,6 +32,7 @@ import {
   toIslandLanguage,
 } from '@/lib/settings';
 import { type EnableResult, enableStreakReminder, reconcileStreakReminder, scheduleTestReminder } from '@/lib/streak-reminder';
+import type { ScrollViewInstance } from 'react-native';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -162,7 +163,7 @@ export default function SettingsScreen() {
     }, [t]),
   );
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const feedbackY = useRef<number | null>(null);
   const pendingFocus = useRef(false);
   const glow = useSharedValue(0);

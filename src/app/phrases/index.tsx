@@ -678,7 +678,7 @@ export default function PhrasesScreen() {
                     ]}
                     columnWrapperStyle={styles.gridRow}
                     numColumns={2}
-                    data={grid}
+                    data={grid ?? undefined}
                     keyExtractor={grammarKey}
                     renderItem={renderPoint}
                     getItemLayout={grammarRow}
@@ -724,7 +724,7 @@ export default function PhrasesScreen() {
                     ListEmptyComponent={
                       q && found ? (
                         <Text style={[styles.hint, styles.centerText]}>{t('phrases.grammarNoMatch')}</Text>
-                      ) : null
+                      ) : undefined
                     }
                   />
                 )}

@@ -9,6 +9,7 @@ import type { CatRect } from '@/hooks/use-gaze';
 import { BlinkEnabled } from '@/lib/cat-blink';
 import { hapticSelection } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
+import type { ViewInstance } from 'react-native';
 
 const SLEEPY_AFTER_MS = 45_000;
 
@@ -160,7 +161,7 @@ const PEAKS: { x: number; size: number; front: boolean }[] = [
  * cat's landing dip and its blink.
  */
 export function CatStage({ equipped, preview, dipKey = 0, gaze, onCatRect }: CatStageProps) {
-  const catRef = useRef<View>(null);
+  const catRef = useRef<ViewInstance>(null);
   const { width } = useWindowDimensions();
   const { t } = useT();
   const [petKey, setPetKey] = useState(0);

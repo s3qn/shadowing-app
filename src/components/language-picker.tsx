@@ -171,7 +171,7 @@ export function LanguagePicker({ mode, value, onChange, exclude, hideExcluded, i
   );
   const empty = query.trim() ? (
     <Text style={[styles.empty, dir.text]}>{t('settings.picker.noMatch', { query: query.trim() })}</Text>
-  ) : null;
+  ) : undefined;
   const sectionHeader = (section: Section) => (
     <View style={styles.sectionHeaderWrap}>
       <Text style={[styles.sectionHeader, dir.text]}>{sectionTitle(t, section.title)}</Text>

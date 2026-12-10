@@ -19,6 +19,7 @@ import { PrismButton } from '@/components/prism/prism-button';
 import { verb } from '@/constants/theme';
 import { PILL_TAB_BAR_REACH } from '@/components/pill-tab-bar';
 import { useDir, useT } from '@/lib/i18n';
+import type { ViewInstance } from 'react-native';
 
 /** The dock's own height: 50pt buttons plus 10pt padding top and bottom. */
 export const DOCK_H = 70;
@@ -28,7 +29,7 @@ const DRIVE_W = 52;
 /** How far the dock reaches above the tab bar's reach: its gap plus its height. */
 export const DOCK_REACH = GAP_ABOVE_TABS + DOCK_H;
 
-type Anchor = { ref: React.Ref<View>; onLayout: (e: LayoutChangeEvent) => void };
+type Anchor = { ref: React.Ref<ViewInstance>; onLayout: (e: LayoutChangeEvent) => void };
 
 /** beta-gate: `onDrive` comes only with the beta layer; without it the Drive button is not drawn. */
 export function PracticeDock({

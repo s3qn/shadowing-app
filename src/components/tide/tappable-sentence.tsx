@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
-import { Gesture, GestureDetector, type ScrollView } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, type LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import type { RefObject } from 'react';
 
 import { RepeatPill, RepeatRing, type RepeatInfo } from '@/components/tide/repeat-ring';

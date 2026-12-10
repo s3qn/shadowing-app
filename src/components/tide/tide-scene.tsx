@@ -20,7 +20,7 @@ import {
   View,
 } from 'react-native';
 import { useIsFocused } from 'expo-router';
-import { ScrollView } from 'react-native-gesture-handler';
+import { LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   FadeIn,

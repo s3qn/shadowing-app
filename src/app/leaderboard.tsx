@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View, type ViewToken } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, Text, View, type ListViewToken } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -107,7 +107,7 @@ export default function LeaderboardScreen() {
   const myRankRef = useRef<number | null>(myRank);
   myRankRef.current = myRank;
   const viewConfigRef = useRef({ itemVisiblePercentThreshold: 55 });
-  const onViewRef = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewRef = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const r = myRankRef.current;
     if (r === null) return;
     setMeVisible(viewableItems.some((v) => (v.item as { rank?: number } | null)?.rank === r));
@@ -171,7 +171,7 @@ export default function LeaderboardScreen() {
       </View>
     </Pressable>
     </View>
-  ) : null;
+  ) : undefined;
 
   let body;
   if (failed || simFail) {
@@ -197,7 +197,7 @@ export default function LeaderboardScreen() {
         keyExtractor={(e) => String(e.rank)}
         ListHeaderComponent={header}
         ListFooterComponent={
-          week && myRank === null ? <Text style={[styles.join, dir.text]}>{t('leaderboard.weeklyJoin')}</Text> : null
+          week && myRank === null ? <Text style={[styles.join, dir.text]}>{t('leaderboard.weeklyJoin')}</Text> : undefined
         }
         ItemSeparatorComponent={() => <View style={{ height: GAP }} />}
         renderItem={({ item, index }) => (

@@ -11,7 +11,7 @@ import { SymbolView } from 'expo-symbols'; // icon-buttons: discard
 import { useEffect, useRef, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
-import type { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
+import type { LegacyScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CatConstellation } from '@/components/cat-constellation';

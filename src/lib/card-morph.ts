@@ -4,6 +4,7 @@ import { makeMutable, runOnUI } from 'react-native-reanimated';
 
 import { armRevealForMorph, releaseReveal } from '@/lib/content-reveal';
 import { loaderCoverSkip, requestLoader } from '@/lib/loading-overlay';
+import type { ViewInstance } from 'react-native';
 
 /** 1 when the open morph's player said, in its ready signal, that it still
  * waits for its lines: the landing worklet then asks for the loader. */
@@ -57,7 +58,7 @@ type Listener = (state: MorphState | null) => void;
 // Module singleton: Home registers its card refs here so the reverse morph
 // can re-measure them at back time, and the overlay subscribes to the single
 // in-flight morph. No React context, this outlives any one screen.
-const registry = new Map<string, RefObject<View | null>>();
+const registry = new Map<string, RefObject<ViewInstance | null>>();
 const titles = new Map<string, string>();
 const openedLines = new Map<string, OpenedLine>();
 const listeners = new Set<Listener>();
@@ -116,7 +117,7 @@ function clearReadyTimer() {
 
 /** Home rows call this on mount (and unregister on cleanup) so `startBack`
  * can find the card to shrink into. */
-export function registerCard(id: string, ref: RefObject<View | null>) {
+export function registerCard(id: string, ref: RefObject<ViewInstance | null>) {
   registry.set(id, ref);
 }
 

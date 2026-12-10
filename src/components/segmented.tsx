@@ -16,6 +16,7 @@ import {
   useSlidingPill,
 } from '@/components/prism/pill-tray';
 import { useDir } from '@/lib/i18n';
+import type { ScrollViewInstance } from 'react-native';
 
 export type SegmentOption<T extends string> = {
   value: T;
@@ -107,7 +108,7 @@ function SegmentPill({
 export function Segmented<T extends string>({ label, options, value, onChange, scrollable, ltr }: Props<T>) {
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const dir = useDir();
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const spans = useRef<Record<string, { x: number; w: number }>>({});
   const viewW = useRef(0);
   // Each option's box in the row, for the sliding lit pill.
