@@ -112,6 +112,49 @@ def test_split_data_is_valid():
         assert stems == set(ids)
 
 
+UI_LANGS = ("he", "fr", "pt", "de", "es", "zh", "ko", "ja", "ar")
+
+
+def test_every_topic_and_category_is_titled_in_every_ui_language():
+    # ET-31: Phrases kept English titles in every interface language but Hebrew.
+    for path in ("topics.json", "categories.json"):
+        for row in json.loads((DATA / path).read_text()):
+            for ui in UI_LANGS:
+                field = f"title{ui.capitalize()}"
+                assert row.get(field, "").strip(), f"{path} {row['id']} has no {field}"
+
+
+@pytest.mark.parametrize("ui", UI_LANGS)
+def test_catalog_titles_follow_the_ui_language(ui):
+    topics = json.loads((DATA / "topics.json").read_text())
+    want = {t["id"]: t[f"title{ui.capitalize()}"] for t in topics}
+    out = phrase_catalog.catalog("ja", ui)
+    assert out["topics"]
+    for t in out["topics"]:
+        assert t["title"] == want[t["id"]]
+        # The Hebrew gloss under another interface language is still sent.
+        assert t["titleHe"]
+    cats = {c["id"]: c[f"title{ui.capitalize()}"] for c in json.loads((DATA / "categories.json").read_text())}
+    assert all(c["title"] == cats[c["id"]] for c in out["categories"])
+
+
+def test_unknown_ui_language_falls_back_to_english():
+    out = phrase_catalog.catalog("ja", "it")
+    assert out["topics"][0]["title"] == "Greetings"
+
+
+def test_search_finds_a_topic_by_its_title_in_any_ui_language():
+    assert ids(phrase_catalog.search("es", "ja", "買い物"))[0] == "shopping"
+    assert ids(phrase_catalog.search("ja", "de", "einkaufen"))[0] == "shopping"
+    assert ids(phrase_catalog.search("ja", "ar", "التسوق"))[0] == "shopping"
+
+
+def test_island_title_stays_in_the_understood_language():
+    # The island title follows `native` (English or Hebrew only), not the UI.
+    assert phrase_catalog.title("shopping", "en") == "Shopping"
+    assert phrase_catalog.title("shopping", "he") != "Shopping"
+
+
 def test_catalog_has_category_fields():
     cat = phrase_catalog.catalog("ja")
     assert all(t["category"] for t in cat["topics"])

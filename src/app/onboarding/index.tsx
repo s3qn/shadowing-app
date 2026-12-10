@@ -110,12 +110,16 @@ export default function OnboardingScreen() {
   // so the languages step flips the rest of onboarding at once (decision 1,
   // soft RTL: no restart needed). Only 'en'/'he' have a catalogue today; any
   // other pick clears the preview and falls back to the saved app language.
+  // Only while the interface follows the understood language ('auto'): a
+  // phone in Japanese starts the app in Japanese, and picking English as the
+  // language translations come in must not flip onboarding to English.
+  const [followsUnderstood] = useState(() => getSettingsSync().appLanguage === 'auto');
   useEffect(() => {
     // The welcome and sign-in steps keep the saved app language: the saved
     // understood language says nothing about it until the learner reaches the pickers.
-    previewAppLanguage(step >= STEP_LEARN && isLang(understand) ? understand : null);
+    previewAppLanguage(followsUnderstood && step >= STEP_LEARN && isLang(understand) ? understand : null);
     return () => previewAppLanguage(null);
-  }, [understand, step]);
+  }, [understand, step, followsUnderstood]);
 
   function selectLearning(value: LearningLanguage) {
     setLearning(value);

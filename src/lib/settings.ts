@@ -6,9 +6,10 @@
  */
 
 import { documentDirectory, getInfoAsync, readAsStringAsync, writeAsStringAsync } from 'expo-file-system/legacy';
+import { getLocales } from 'expo-localization';
 
 import { SPEED_MAX, SPEED_MIN } from '@/constants/theme';
-import { isCompleteLang } from '@/lib/app-languages';
+import { firstRunLanguages, isCompleteLang } from '@/lib/app-languages';
 import { defaultSpeaker, enabledLanguages, getLanguage, isEnabledLanguage, LANGUAGE_IDS, type LanguageCode } from '@/lib/languages';
 import { LADDER_PACE_OPTIONS, type LadderPace } from '@/lib/pass-programme';
 
@@ -109,9 +110,10 @@ export type UnderstoodLanguage = string;
 const DEFAULT_UNDERSTOOD_LANGUAGE: UnderstoodLanguage = 'en';
 
 // The interface language: 'auto' follows `understoodLanguage`, or an explicit
-// pick from `src/lib/i18n.ts`'s `LOCALES` (only the ones in `COMPLETE_LANGS`). A plain string
-// rather than that union, so `src/lib/i18n.ts` (which needs `Settings`) is
-// not imported back into this file.
+// pick from `src/lib/i18n.ts`'s `LOCALES` (only the ones in `COMPLETE_LANGS`).
+// A fresh install starts from the phone's language (`freshInstallDefaults`).
+// A plain string rather than that union, so `src/lib/i18n.ts` (which needs
+// `Settings`) is not imported back into this file.
 export type AppLanguage = string;
 const DEFAULT_APP_LANGUAGE: AppLanguage = 'auto';
 
@@ -231,11 +233,28 @@ const DEFAULTS: Settings = {
 // as a missing file, except onboarded is already true.
 const EXISTING_FILE_DEFAULTS: Settings = { ...DEFAULTS, onboarded: true };
 
+/** The defaults for a fresh install (no settings file yet): the same, except
+ * the app starts in the phone's language (`firstRunLanguages`). An existing
+ * file is never reseeded, so a language someone picked stays as it is. */
+function freshInstallDefaults(): Settings {
+  return { ...DEFAULTS, ...firstRunLanguages(deviceLocaleTags()) };
+}
+
+function deviceLocaleTags(): string[] {
+  try {
+    return getLocales().map((l) => l.languageTag);
+  } catch {
+    return [];
+  }
+}
+
 // Last settings read from disk, kept for callers that need a value
 // synchronously (a `useState` initializer can't await). Starts at the
 // defaults and is refreshed by every `read()`, so it is accurate as soon as
 // anything in the app has called `getSettings()` once.
-let cache: Settings = { ...DEFAULTS };
+// Seeded with the fresh-install defaults, so a sync reader before the first
+// read already sees the phone's language rather than flashing English.
+let cache: Settings = freshInstallDefaults();
 
 // Callers that need to react the moment a setting changes, rather than the
 // next time they happen to re-render or re-focus: the sky palette is the
@@ -295,7 +314,7 @@ function parseVoices(raw: unknown, legacyVoice: unknown): Partial<Record<Learnin
 // it can be recovered then). An I/O error reading an existing file throws, so
 // a write never replaces a saved voice with defaults over a passing failure.
 async function read(): Promise<Settings> {
-  if (!(await getInfoAsync(FILE)).exists) return fill({ ...DEFAULTS });
+  if (!(await getInfoAsync(FILE)).exists) return fill(freshInstallDefaults());
   const raw = await readAsStringAsync(FILE);
   // `lagMs`, `defaultRepeat` and `voice` are only read to migrate an older file.
   let parsed: (Partial<Settings> & { lagMs?: unknown; defaultRepeat?: unknown; voice?: unknown }) | null;
