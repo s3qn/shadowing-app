@@ -1,9 +1,9 @@
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { PrismButton } from '@/components/prism/prism-button';
 import { tide } from '@/constants/theme';
 import { useT } from '@/lib/i18n';
-import { TESTFLIGHT_JOIN_URL, useUpdateGate } from '@/lib/update-gate';
+import { APP_STORE_URL, TESTFLIGHT_JOIN_URL, useUpdateGate } from '@/lib/update-gate';
 
 /** Full-screen centred layout shared with the root ErrorBoundary. */
 export const centerStyles = StyleSheet.create({
@@ -18,22 +18,24 @@ export function UpdateGate() {
   const { t } = useT();
   const gate = useUpdateGate();
   if (!gate) return null;
-  const ios = Platform.OS === 'ios';
+  // TestFlight keeps its own copy (update.*.ios); the App Store and Android get theirs.
+  const copy = gate.channel === 'store' ? 'store' : gate.channel === 'testflight' ? 'ios' : 'android';
+  const fallback = gate.channel === 'store' ? APP_STORE_URL : gate.channel === 'testflight' ? TESTFLIGHT_JOIN_URL : null;
   const open = () => {
     Linking.openURL(gate.url).catch(() => {
-      if (ios) void Linking.openURL(TESTFLIGHT_JOIN_URL).catch(() => {});
+      if (fallback) void Linking.openURL(fallback).catch(() => {});
     });
   };
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 9999 }]}>
       <View style={centerStyles.root}>
         <Text style={centerStyles.title}>{t('update.title')}</Text>
-        <Text style={centerStyles.detail}>{t(ios ? 'update.body.ios' : 'update.body.android')}</Text>
+        <Text style={centerStyles.detail}>{t(`update.body.${copy}`)}</Text>
         <PrismButton
           shape="pill"
           verb="listen"
           on
-          label={t(ios ? 'update.button.ios' : 'update.button.android')}
+          label={t(`update.button.${copy}`)}
           onPress={open}
           accessibilityRole="button"
           containerStyle={centerStyles.button}

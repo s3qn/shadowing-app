@@ -97,7 +97,8 @@ cd ~ && nohup cloudflared tunnel run dev-dashboard > ~/cloudflared.log 2>&1 &
 ## Kill switches and budgets
 
 Defined in `backend/guardrails.py`. Energy is on by default (`SHADOW_ENERGY=0`
-turns it off): 60 units per device per UTC day, 3000 globally.
+turns it off). Its numbers (free cap, daily refill, welcome grant, global
+daily stop, prices) live only in `backend/energy.py`; prod sets no override.
 
 Daily AI-build budgets (UTC day, counted in the `builds` table, owner exempt):
 `SHADOW_USER_AI_BUILDS` (default 5, create plus rework per device) and

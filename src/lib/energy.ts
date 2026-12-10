@@ -19,7 +19,10 @@ const DAY_MS = 86_400_000;
 export type EnergyKind = 'create' | 'import' | 'regenerate';
 export type EnergyLevel = 'full' | 'low' | 'empty';
 
+// Mirrors of backend/energy.py (DAILY_UNITS, REFILL_UNITS, PRICES), the one
+// source of truth. `npm run check:rules` fails when these drift from it.
 const DEV_MAX = 100;
+const DEV_REFILL = 25;
 /** Used until the server's status arrives (and by builds that predate the economy). */
 const FALLBACK_PRICES: Record<string, number> = { create: 50, import: 100, regenerate: 30 };
 
@@ -42,7 +45,7 @@ function rebuild(): void {
     snap = {
       on: true,
       daily_max: DEV_MAX,
-      refill_amount: 25,
+      refill_amount: DEV_REFILL,
       daily_left: dev.daily,
       granted_left: dev.granted,
       refill_at: nextUtcMidnight(),
