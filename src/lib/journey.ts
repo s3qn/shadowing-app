@@ -40,6 +40,9 @@ let route = '';
 let overlay = '';
 let backgroundAt = 0;
 let sending: Promise<void> | null = null;
+// The upload on the wire, so a reset can cut it off; each one also times out.
+let controller: AbortController | null = null;
+const SEND_TIMEOUT_MS = 10_000;
 let started = false;
 
 function push(kind: Kind, name: string, detail = ''): void {
@@ -138,11 +141,20 @@ async function send(): Promise<void> {
         platform: Platform.OS,
         events: next.events.slice(0, 100),
       });
-      const res = await fetch(`${BASE}/journey`, {
-        method: 'POST',
-        headers: { ...headers(), 'Content-Type': 'application/json' },
-        body,
-      });
+      controller = new AbortController();
+      const timer = setTimeout(() => controller?.abort(), SEND_TIMEOUT_MS);
+      let res: Response;
+      try {
+        res = await fetch(`${BASE}/journey`, {
+          method: 'POST',
+          headers: { ...headers(), 'Content-Type': 'application/json' },
+          body,
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+        controller = null;
+      }
       // A 4xx will never pass: drop it rather than retry forever.
       if (!res.ok && res.status >= 500) break;
       // By identity: a background trim or a reset may have moved or removed it meanwhile.
@@ -192,7 +204,9 @@ export async function resetJourney(): Promise<void> {
   queue = [];
   pending = [];
   await AsyncStorage.removeItem(STORE_KEY).catch(() => undefined);
-  // A send already on the wire finishes first, so it lands before the deletion does.
+  // A send already on the wire is cut off and waited out (at most SEND_TIMEOUT_MS),
+  // so it cannot land after the deletion nor hold the deletion up.
+  controller?.abort();
   await sending?.catch(() => undefined);
   if (started) newSession();
 }
