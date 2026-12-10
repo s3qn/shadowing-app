@@ -142,7 +142,6 @@ def test_dashboard_is_404_without_a_key(monkeypatch):
 
 def test_dashboard_key(monkeypatch):
     monkeypatch.setenv("SHADOW_JOURNEY_KEY", "s3cret-key")
-    monkeypatch.setattr(journey.time, "sleep", lambda s: None)
     _two_people()
     c = TestClient(main.app)
     page = c.get(journey.DASH)

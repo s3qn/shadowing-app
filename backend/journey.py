@@ -483,12 +483,13 @@ def _key() -> str:
     return os.getenv("SHADOW_JOURNEY_KEY", "").strip()
 
 
-def require_key(sent: str) -> None:
+async def require_key(sent: str) -> None:
     key = _key()
     if not key:
         raise HTTPException(404)
     if not hmac.compare_digest(sent.encode(), key.encode()):
-        time.sleep(0.2)
+        # Slows guessing without holding the event loop.
+        await asyncio.sleep(0.2)
         raise HTTPException(403, {"code": "bad_key"})
 
 
@@ -507,13 +508,13 @@ def dash_page() -> HTMLResponse:
 
 @router.get(DASH + "/data")
 async def dash_data(days: int = 30, x_journey_key: str = Header("")) -> dict:
-    require_key(x_journey_key)
+    await require_key(x_journey_key)
     return await asyncio.to_thread(overview, max(1, min(days, KEEP_DAYS)))
 
 
 @router.get(DASH + "/user/{install}")
 async def dash_user(install: str, x_journey_key: str = Header("")) -> dict:
-    require_key(x_journey_key)
+    await require_key(x_journey_key)
     if not dependencies.DEVICE_ID_RE.match(install):
         raise HTTPException(400, {"code": "bad_install"})
     return await asyncio.to_thread(timeline, install)
