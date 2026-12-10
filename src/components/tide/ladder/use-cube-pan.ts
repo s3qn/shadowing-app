@@ -17,7 +17,7 @@
 // resistance to a turn, and the gesture is not rebuilt when they change. Nothing
 // runs on JS during the drag: the callbacks read only shared values and primitives.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Gesture, type PanGesture } from 'react-native-gesture-handler';
+import { Gesture, type LegacyPanGesture as PanGesture } from 'react-native-gesture-handler';
 import { cancelAnimation, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 

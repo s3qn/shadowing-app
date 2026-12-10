@@ -4,7 +4,7 @@
 // chip change steps, the cube is its own feedback.
 import { useMemo, useState, type RefObject } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { Gesture, type PanGesture } from 'react-native-gesture-handler';
+import { Gesture, type LegacyPanGesture as PanGesture } from 'react-native-gesture-handler';
 
 import type { LadderStageProps, SentenceHit } from '@/hooks/ladder/ladder-types';
 
