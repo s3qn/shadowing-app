@@ -39,7 +39,7 @@ let pending: Pending[] = [];
 let route = '';
 let overlay = '';
 let backgroundAt = 0;
-let sending = false;
+let sending: Promise<void> | null = null;
 let started = false;
 
 function push(kind: Kind, name: string, detail = ''): void {
@@ -114,14 +114,20 @@ export function apiPath(url: string): string {
   return ('/' + [...parts.slice(0, keep), ...parts.slice(keep).map(() => '*')].join('/')).slice(0, 80);
 }
 
-async function flush(): Promise<void> {
-  if (sending || !BASE || !deviceIdSync()) return;
+function flush(): Promise<void> {
+  if (sending) return sending;
+  sending = send().finally(() => {
+    sending = null;
+  });
+  return sending;
+}
+
+async function send(): Promise<void> {
+  if (!BASE || !deviceIdSync()) return;
   if (queue.length) {
     pending.push({ session, events: queue });
     queue = [];
   }
-  if (!pending.length) return;
-  sending = true;
   try {
     while (pending.length) {
       const next = pending[0];
@@ -139,13 +145,13 @@ async function flush(): Promise<void> {
       });
       // A 4xx will never pass: drop it rather than retry forever.
       if (!res.ok && res.status >= 500) break;
+      // By identity: a background trim or a reset may have moved or removed it meanwhile.
       next.events = next.events.slice(100);
-      if (!next.events.length) pending.shift();
+      const at = pending.indexOf(next);
+      if (at >= 0 && !next.events.length) pending.splice(at, 1);
     }
   } catch {
     // Offline: kept for the next flush.
-  } finally {
-    sending = false;
   }
 }
 
@@ -177,6 +183,18 @@ async function restore(): Promise<void> {
   } catch {
     // A broken saved queue is not worth a crash.
   }
+}
+
+/** Account deletion: drops every event not sent yet, in memory and on disk,
+ * so nothing from before the deletion reaches the server afterwards. Call it
+ * before the delete request. Tracking goes on in a fresh session. */
+export async function resetJourney(): Promise<void> {
+  queue = [];
+  pending = [];
+  await AsyncStorage.removeItem(STORE_KEY).catch(() => undefined);
+  // A send already on the wire finishes first, so it lands before the deletion does.
+  await sending?.catch(() => undefined);
+  if (started) newSession();
 }
 
 /** Starts journey tracking once, from the root layout after the device id is loaded. */
