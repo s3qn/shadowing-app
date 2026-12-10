@@ -18,6 +18,8 @@ const GLOW_RADIUS_ON = 8;
 
 /** Built once so the Skia gradient gets the same array on every render. */
 const SHEEN_COLORS = [...prism.sheen.colors];
+// Skia 2.14 clamps sweep angles to 0..360, so the sheen's start angle is a rotation instead of start/end.
+const SHEEN_TURN = [{ rotate: (prism.sheen.start * Math.PI) / 180 }];
 
 export type PrismShape = 'round' | 'tile' | 'pill';
 
@@ -162,11 +164,11 @@ export function PrismFace({ shape, size, width, height, verb, onT, dimT, flat, t
       <Canvas style={StyleSheet.absoluteFill}>
         {shape === 'round' ? (
           <Circle cx={cw / 2} cy={ch / 2} r={cw / 2}>
-            <SweepGradient c={vec(cw / 2, ch / 2)} start={prism.sheen.start} end={prism.sheen.start + 360} colors={SHEEN_COLORS} />
+            <SweepGradient c={vec(cw / 2, ch / 2)} start={0} end={360} origin={vec(cw / 2, ch / 2)} transform={SHEEN_TURN} colors={SHEEN_COLORS} />
           </Circle>
         ) : (
           <RoundedRect x={0} y={0} width={cw} height={ch} r={rectR}>
-            <SweepGradient c={vec(cw / 2, ch / 2)} start={prism.sheen.start} end={prism.sheen.start + 360} colors={SHEEN_COLORS} />
+            <SweepGradient c={vec(cw / 2, ch / 2)} start={0} end={360} origin={vec(cw / 2, ch / 2)} transform={SHEEN_TURN} colors={SHEEN_COLORS} />
           </RoundedRect>
         )}
       </Canvas>
