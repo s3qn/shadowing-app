@@ -64,11 +64,21 @@ export function routeName(segments: string[]): string {
   return '/' + parts.join('/');
 }
 
-/** A screen came to the front. Repeats of the one already in front are ignored,
- * and so is a route whose own step is already in front (`/onboarding` under
- * `/onboarding#mic`): a child's effect runs before the layout's. */
+// A route with steps of its own (onboarding) names the step in front, so
+// coming back to the route from another screen reports the step, not the route.
+const subScreens = new Map<string, string>();
+
+/** The step a route is on: `setSubScreen('/onboarding', '/onboarding#mic')`. Empty clears it. */
+export function setSubScreen(parent: string, name: string): void {
+  if (name) subScreens.set(parent, name);
+  else subScreens.delete(parent);
+  if (route.startsWith(parent + '#')) trackScreen(parent);
+}
+
+/** A screen came to the front. Repeats of the one already in front are ignored. */
 export function trackScreen(name: string): void {
-  if (!name || name === route || route.startsWith(name + '#')) return;
+  name = subScreens.get(name) ?? name;
+  if (!name || name === route) return;
   route = name;
   if (!overlay) push('screen', name);
 }

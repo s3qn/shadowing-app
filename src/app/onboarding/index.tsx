@@ -22,7 +22,7 @@ import { devWelcomeForceAccount, devWelcomeReduced } from '@/lib/dev-simulate';
 import { isLang, previewAppLanguage, useDir, useT } from '@/lib/i18n';
 import { LANGUAGES } from '@/lib/languages';
 import { requestLoader } from '@/lib/loading-overlay';
-import { trackScreen } from '@/lib/journey';
+import { setSubScreen } from '@/lib/journey';
 import { useExitScreen } from '@/lib/use-exit-screen';
 import {
   type DailyGoalMinutes,
@@ -71,7 +71,8 @@ export default function OnboardingScreen() {
   const router = useRouter();
   const exit = useExitScreen('/(tabs)');
   const [step, setStep] = useState(0);
-  useEffect(() => trackScreen(`/onboarding#${STEP_NAMES[step]}`), [step]);
+  useEffect(() => setSubScreen('/onboarding', `/onboarding#${STEP_NAMES[step]}`), [step]);
+  useEffect(() => () => setSubScreen('/onboarding', ''), []);
 
   // After the account step: a new account has no handle, so the required
   // username screen opens over onboarding. A failed lookup does not block.
