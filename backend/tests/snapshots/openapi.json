@@ -1394,6 +1394,16 @@
        "title": "X-Shadow-Device",
        "type": "string"
       }
+     },
+     {
+      "in": "header",
+      "name": "x-shadow-install",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Shadow-Install",
+       "type": "string"
+      }
      }
     ],
     "responses": {

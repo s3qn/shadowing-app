@@ -105,16 +105,24 @@ def test_overview_names_the_screen_people_left_on():
     assert err["screen"]["name"] == "/onboarding#mic" and err["installs"] == 1
 
 
-def test_timeline_splits_sessions_on_a_gap():
+def test_timeline_splits_on_the_session_id_only():
     start = journey._now() - timedelta(hours=3)
+    # 40 minutes on one screen in one session stays one session.
     journey.record("dev-a", _batch(INSTALL, "sessA00001", [
-        (0, "screen", "/", ""), (10, "screen", "/settings", ""),
-        (2 * 3600, "screen", "/", ""),
+        (0, "screen", "/", ""), (10, "screen", "/podcast", ""), (2410, "session_end", "background", ""),
     ], start=start))
+    journey.record("dev-a", _batch(INSTALL, "sessA00002", [(0, "screen", "/", "")], start=start + timedelta(hours=2)))
     tl = journey.timeline(INSTALL)
     assert len(tl["sessions"]) == 2
-    assert [v["name"] for v in tl["sessions"][0]["screens"]] == ["/", "/settings"]
+    assert [v["name"] for v in tl["sessions"][0]["screens"]] == ["/", "/podcast"]
     assert tl["sessions"][0]["screens"][0]["dwell_s"] == 10.0
+    assert tl["sessions"][0]["screens"][1]["dwell_s"] == 2400.0
+
+
+def test_delete_owner_takes_the_phone_install_with_no_signed_in_rows():
+    journey.record("aaaa1111-0000", _batch(INSTALL, "sessA00001", [(0, "screen", "/onboarding#welcome", "")]))
+    journey.delete_owner("user_a", INSTALL)
+    assert journey.overview(30)["totals"]["installs"] == 0
 
 
 def test_delete_owner_takes_the_rows_from_before_sign_in():

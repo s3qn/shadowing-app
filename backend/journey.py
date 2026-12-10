@@ -51,8 +51,6 @@ DAILY_CAP = 3000
 # Over the whole server per UTC day. Ingest works before sign-in, so a client
 # that makes up a new install id per batch still cannot fill the disk.
 SERVER_DAILY_CAP = 300_000
-# A session with no event for this long has ended, even without a session_end.
-SESSION_GAP_S = 30 * 60
 # An install with no event for this long has left; its last screen is where.
 GONE_AFTER_S = 3 * 24 * 3600
 
@@ -164,11 +162,14 @@ def prune(days: int = KEEP_DAYS) -> int:
         return conn.execute("DELETE FROM events WHERE at < ?", (cut,)).rowcount
 
 
-def delete_owner(owner: str) -> None:
+def delete_owner(owner: str, install: str = "") -> None:
     """Account deletion: the owner's rows and every row of the installs it
-    used, including the ones sent before sign-in."""
+    used, including the ones sent before sign-in. `install` is the deleting
+    phone's own id, for rows it sent before any signed-in batch was stored."""
     with connect() as conn:
         installs = [r[0] for r in conn.execute("SELECT DISTINCT install FROM events WHERE owner = ?", (owner,))]
+        if install:
+            installs.append(install)
         conn.execute("DELETE FROM events WHERE owner = ?", (owner,))
         conn.executemany("DELETE FROM events WHERE install = ?", [(i,) for i in installs])
 
@@ -267,17 +268,16 @@ def _parse(at: str) -> datetime:
 
 
 def _sessions(events: list[dict]) -> list[list[dict]]:
-    """One install's events, time ordered, cut into sessions: a new session id
-    or a gap over SESSION_GAP_S starts the next one."""
+    """One install's events, time ordered, cut where the session id changes.
+    The app starts a new id after 30 minutes in the background, so a long
+    stay on one screen (a podcast) stays one session."""
     out: list[list[dict]] = []
-    last_at: datetime | None = None
     last_sid = ""
     for e in events:
-        at = _parse(e["at"])
-        if not out or e["session"] != last_sid or (last_at and (at - last_at).total_seconds() > SESSION_GAP_S):
+        if not out or e["session"] != last_sid:
             out.append([])
         out[-1].append(e)
-        last_at, last_sid = at, e["session"]
+        last_sid = e["session"]
     return out
 
 
