@@ -77,6 +77,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "check:rules": "node tools/rules/check.js",
+    "web-demo": "node web/demo/build.mjs --serve",
     "test:rules": "node --test tools/rules/*.test.js"
   },
   "private": true
