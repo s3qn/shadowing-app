@@ -205,6 +205,10 @@ def test_model_gets_two_workers(monkeypatch):
     fake.WhisperModel = lambda *a, **k: seen.update(k) or object()
     monkeypatch.setitem(sys.modules, "faster_whisper", fake)
     monkeypatch.setattr(transcribe, "_MODELS", {})
+    # The pool size comes from this box's free RAM at import time, so pin it:
+    # the test checks the model gets the pool's workers, not how much RAM the
+    # machine running pytest happens to have free.
+    monkeypatch.setattr(transcribe, "WHISPER_WORKERS", 2)
     transcribe.warm_up()
     assert seen["num_workers"] == 2
 
