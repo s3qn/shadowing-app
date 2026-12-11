@@ -5,6 +5,7 @@ import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, 
 import { fonts } from '@/constants/fonts';
 import { tide } from '@/constants/theme';
 import { useDir, useT } from '@/lib/i18n';
+import type { TextInstance } from 'react-native';
 
 type Props = {
   title: string;
@@ -36,7 +37,7 @@ export function PlayerTitle({ title, lineIndex, lineCount, hidden = false, onTit
   // keeps its own name here.
   const writing = useDir();
   const number = lineIndex + 1;
-  const titleRef = useRef<Text>(null);
+  const titleRef = useRef<TextInstance>(null);
   const reportTitleRect = () => {
     if (!onTitleRect) return;
     titleRef.current?.measureInWindow((x, y, width, height) => onTitleRect({ x, y, width, height }));

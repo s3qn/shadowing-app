@@ -36,10 +36,10 @@ const BOB_MS = 900;
 const ENTRANCE_MS = 650;
 
 function line(ax: number, ay: number, bx: number, by: number) {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   p.moveTo(px(ax), py(ay));
   p.lineTo(px(bx), py(by));
-  return p;
+  return p.build();
 }
 
 type Shapes = { body: SkPath; rimLeft: SkPath; rimRight: SkPath; topEdge: SkPath };
@@ -47,15 +47,16 @@ let shapes: Shapes | null = null;
 /** Built on the first render, not at import: on the web Skia loads after the modules. */
 function getShapes(): Shapes {
   if (shapes) return shapes;
-  const body = Skia.Path.Make();
-  body.moveTo(px(6), py(8));
-  body.lineTo(px(38), py(8));
-  body.quadTo(px(42), py(8), px(40), py(12));
-  body.lineTo(px(25), py(34));
-  body.quadTo(px(22), py(38), px(19), py(34));
-  body.lineTo(px(4), py(12));
-  body.quadTo(px(2), py(8), px(6), py(8));
-  body.close();
+  const b = Skia.PathBuilder.Make();
+  b.moveTo(px(6), py(8));
+  b.lineTo(px(38), py(8));
+  b.quadTo(px(42), py(8), px(40), py(12));
+  b.lineTo(px(25), py(34));
+  b.quadTo(px(22), py(38), px(19), py(34));
+  b.lineTo(px(4), py(12));
+  b.quadTo(px(2), py(8), px(6), py(8));
+  b.close();
+  const body = b.build();
   shapes = { body, rimLeft: line(5, 11, 19.5, 33.5), rimRight: line(39, 11, 24.5, 33.5), topEdge: line(6, 8, 38, 8) };
   return shapes;
 }

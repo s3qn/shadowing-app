@@ -19,6 +19,7 @@ import { SearchIcon } from '@/components/tide/toolbar-icons';
 import { fonts } from '@/constants/fonts';
 import { useDir, useT } from '@/lib/i18n';
 import { Radius, Spacing, tide } from '@/constants/theme';
+import type { TextInputInstance } from 'react-native';
 
 // The pill starts as a circle the size of the header's search button.
 const PILL_H = 40;
@@ -89,7 +90,7 @@ export function IslandSearch({ open, query, onChangeQuery, onClose, grow, rowH }
   const fade = useSharedValue(open ? 1 : 0);
   const content = useSharedValue(open ? 1 : 0);
   const trackWidth = useSharedValue(0);
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const openRef = useRef(open);
   // Each close gets a number; the pill unmounts once every animation of the
   // latest close has finished, and never after a reopen.

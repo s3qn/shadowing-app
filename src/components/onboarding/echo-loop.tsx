@@ -187,16 +187,10 @@ function geometry(w: number, h: number): Geometry {
   const sweep = Math.PI - 2 * phi;
   const oval = Skia.XYWHRect(cx - rx, cy - ry, 2 * rx, 2 * ry);
   const deg = (r: number) => (r * 180) / Math.PI;
-  const top = Skia.Path.Make();
-  top.addArc(oval, deg(Math.PI + phi), deg(sweep));
-  const ret = Skia.Path.Make();
-  ret.addArc(oval, deg(phi), deg(sweep));
+  const top = Skia.PathBuilder.Make().addArc(oval, deg(Math.PI + phi), deg(sweep)).build();
+  const ret = Skia.PathBuilder.Make().addArc(oval, deg(phi), deg(sweep)).build();
   // The mock's marker (M1 1L8 5L1 9z, refX 6, refY 5) at the stroke's marker scale of 1.75.
-  const arrow = Skia.Path.Make();
-  arrow.moveTo(-8.75, -7);
-  arrow.lineTo(3.5, 0);
-  arrow.lineTo(-8.75, 7);
-  arrow.close();
+  const arrow = Skia.PathBuilder.Make().moveTo(-8.75, -7).lineTo(3.5, 0).lineTo(-8.75, 7).close().build();
   const end = (t: number) => {
     const p = at({ cx, cy, rx, ry }, t);
     return { x: p.x, y: p.y, deg: deg(Math.atan2(ry * Math.cos(t), -rx * Math.sin(t))) };

@@ -183,7 +183,7 @@ function dip(q: number): number {
 /** Slots `from` to `n` of two rounded rects (x, y, w, h, r each) as one path, moved by `off` and grown by `grow`. */
 function holePath(v: number[], off: number, grow: number, n = 2, from = 0) {
   'worklet';
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   for (let i = from; i < Math.min(2, n); i++) {
     const x = num(v[i * 5]);
     const y = num(v[i * 5 + 1]);
@@ -193,7 +193,7 @@ function holePath(v: number[], off: number, grow: number, n = 2, from = 0) {
     const r = Math.max(0, Math.min(num(v[i * 5 + 4]) + grow, (w + 2 * grow) / 2, (h + 2 * grow) / 2));
     p.addRRect(Skia.RRectXY(Skia.XYWHRect(x - grow + off, y - grow + off, w + 2 * grow, h + 2 * grow), r, r));
   }
-  return p;
+  return p.build();
 }
 
 function flatten(holes: GuideHole[]): number[] {

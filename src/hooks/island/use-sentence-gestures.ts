@@ -2,7 +2,7 @@
 // (next line or restart) with the card's drag and glide style, and the two slide reveals. Owner: I3.
 // The gestures are built once and read this render's state and handlers through `live`.
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
-import { Gesture, type ScrollView } from 'react-native-gesture-handler';
+import { Gesture, type LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 
 import type { PhraseSpan } from '@/hooks/use-phrase';

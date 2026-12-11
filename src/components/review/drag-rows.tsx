@@ -2,7 +2,7 @@ import { Canvas, LinearGradient, Rect, vec } from '@shopify/react-native-skia';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
-import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   type SharedValue,

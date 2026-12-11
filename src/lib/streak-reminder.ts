@@ -13,7 +13,7 @@
  * `notifications()`.
  */
 import { isRunningInExpoGo } from 'expo';
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo';
 import { AppState, Platform } from 'react-native';
 
 import { alertSheet, confirmSheet, currentConfirm } from '@/lib/confirm-sheet';

@@ -5,7 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import { type AudioStatus, useAudioPlayer } from 'expo-audio';
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
-import type { ScrollView } from 'react-native-gesture-handler';
+import type { LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 
 import type { IslandCore } from '@/hooks/island/island-core';
 import type { StageWord } from '@/hooks/island/use-stage-word';

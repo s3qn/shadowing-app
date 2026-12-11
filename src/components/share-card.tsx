@@ -8,6 +8,7 @@ import { fonts } from '@/constants/fonts';
 import { tide } from '@/constants/theme';
 import { getReferral, type InviteFriend, type Referral } from '@/lib/api';
 import { useDir, useT } from '@/lib/i18n';
+import type { ViewInstance } from 'react-native';
 
 // v1.1, picked mocks R4 (share) and K1 (invite): one 9:16 card family. The sky
 // on top, the cat sitting on the waterline with its reflection in the water,
@@ -32,7 +33,7 @@ export type ShareCardProps =
   | { kind: 'invite'; width: number; equipped: EquippedIds; title: string; caption: string; grant: string; grantRest: string };
 
 /** The card itself. The ref is what react-native-view-shot captures. */
-export const ShareCard = forwardRef<View, ShareCardProps>(function ShareCard(props, ref) {
+export const ShareCard = forwardRef<ViewInstance, ShareCardProps>(function ShareCard(props, ref) {
   const dir = useDir();
   const s = props.width / BASE_W;
   const h = props.width * CARD_RATIO;

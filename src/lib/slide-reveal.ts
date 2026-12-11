@@ -1,5 +1,5 @@
 import { useMemo, type RefObject } from 'react';
-import { Gesture, type PanGesture, type ScrollView } from 'react-native-gesture-handler';
+import { Gesture, type LegacyPanGesture as PanGesture, type LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import { Easing, type SharedValue, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 /** How long the reveal window takes to bloom in under a fresh touch. */

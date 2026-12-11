@@ -123,7 +123,7 @@ export function PillTabBar(props: BottomTabBarProps) {
   return <PillTabBarRow key={props.state.routes.length} {...props} />;
 }
 
-function PillTabBarRow({ state, descriptors, navigation }: BottomTabBarProps) {
+function PillTabBarRow({ state, descriptors, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { rtl } = useDir();
 
@@ -181,8 +181,8 @@ function PillTabBarRow({ state, descriptors, navigation }: BottomTabBarProps) {
     const route = state.routes[index];
     if (!route) return;
     void hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
-    navigation.navigate(route.name);
-  }, [navigation, state.routes]);
+    navigateToTab(route.key);
+  }, [navigateToTab, state.routes]);
 
   // Fires on each tab boundary a scrub's finger crosses. The labels follow
   // the pill itself (usePillLabelStyle), so nothing else changes here.

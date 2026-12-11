@@ -6,6 +6,7 @@ import { fonts } from '@/constants/fonts';
 import { tide, withAlpha } from '@/constants/theme';
 import { COST_LOCKED_OPACITY } from '@/components/energy-bolt';
 import { useDir } from '@/lib/i18n';
+import type { ViewInstance } from 'react-native';
 
 /** The row every sheet is built from: a menu action with an optional leading icon. */
 
@@ -23,7 +24,7 @@ type SheetActionProps = {
   discColor?: string;
   onPress: () => void;
   /** A first-run guide anchor (`useGuideAnchor`) to measure this row by. */
-  anchor?: { ref: Ref<View>; onLayout: () => void };
+  anchor?: { ref: Ref<ViewInstance>; onLayout: () => void };
   /** At the row's end: the cost tag of a paid action. */
   trailing?: ReactNode;
   /** A paid action the user cannot afford: dimmed, still tappable (the tap opens the out-of-energy sheet). */

@@ -126,7 +126,7 @@ export default function VoiceScreen() {
             <Text style={[styles.credit, { color: tide.textDim }]}>
               {t('settings.voice.credit', { name: chosenSpeaker.name })}
             </Text>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item: sp }) => {
           const active = sp.styles.find((st) => st.id === chosen) ?? sp.styles[0];

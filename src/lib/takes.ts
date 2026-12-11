@@ -341,14 +341,14 @@ export function firstTakeIndices(islandId: string, lineCount: number): number[] 
 export function saveTakeScore(islandId: string, idx: number, recordedAt: number, score: TakeScore): void {
   const dir = takeHome(islandId, idx, recordedAt);
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
-  new File(dir, `${idx}-${recordedAt}.score.json`).write(JSON.stringify(score));
+  new File(dir, `${idx}-${recordedAt}.score.json`).writeSync(JSON.stringify(score));
 }
 
 /** Write a take's mora length and pitch analysis beside its own wav, wherever that wav now lives. */
 export function saveTakeAnalysis(islandId: string, idx: number, recordedAt: number, analysis: TakeAnalysis): void {
   const dir = takeHome(islandId, idx, recordedAt);
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
-  new File(dir, `${idx}-${recordedAt}.analysis.json`).write(JSON.stringify(analysis));
+  new File(dir, `${idx}-${recordedAt}.analysis.json`).writeSync(JSON.stringify(analysis));
 }
 
 /** Whether `first/` already holds a raw take for this line. */
@@ -390,7 +390,7 @@ export async function saveTake(islandId: string, idx: number, fromUri: string, s
   const source = new File(fromUri);
   await source.move(dest);
   try {
-    new File(dir, metaName).write(JSON.stringify({ speed }));
+    new File(dir, metaName).writeSync(JSON.stringify({ speed }));
   } catch {
     // Best effort: the take just has no speed to show beside it later.
   }
@@ -407,7 +407,7 @@ export async function saveTake(islandId: string, idx: number, fromUri: string, s
     try {
       if (keeping) {
         if (!kept.exists) kept.create({ intermediates: true, idempotent: true });
-        entry.move(kept);
+        entry.moveSync(kept);
       } else {
         entry.delete();
       }

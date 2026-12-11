@@ -11,6 +11,7 @@ import { Spacing, prism, tide, verb } from '@/constants/theme';
 import { PLAYER_HEADER_ROW_H, setHeaderBoxRect, setHeaderTitleRect, useMorphHidesTitle } from '@/lib/card-morph';
 import { headerLeftButton, headerRightButton } from '@/lib/header-buttons';
 import { useDir, useT } from '@/lib/i18n';
+import type { ViewInstance } from 'react-native';
 
 export const HEADER_ROW_H = PLAYER_HEADER_ROW_H;
 
@@ -54,7 +55,7 @@ export const PlayerHeader = memo(function PlayerHeader({
   const insets = useSafeAreaInsets();
   // The title and both buttons: the overlay draws them while a morph runs.
   const titleHidden = useMorphHidesTitle(id, 'header');
-  const barRef = useRef<View>(null);
+  const barRef = useRef<ViewInstance>(null);
   const reportBar = () => {
     barRef.current?.measureInWindow((x, y, width, height) => setHeaderBoxRect({ x, y, width, height }));
   };

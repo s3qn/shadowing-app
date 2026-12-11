@@ -9,6 +9,7 @@ import { CARD_RATIO, CardScreen, ShareCard } from '@/components/share-card';
 import { tide } from '@/constants/theme';
 import { useDir, useT } from '@/lib/i18n';
 import { useProgressCache } from '@/lib/progression';
+import type { ViewInstance } from 'react-native';
 
 /** v1.1 share, mock R4: the session's best line on the waterline card, shared as a picture. */
 export default function ShareScreen() {
@@ -18,7 +19,7 @@ export default function ShareScreen() {
   const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ text?: string; en?: string; score?: string; streak?: string }>();
   const { progress } = useProgressCache();
-  const card = useRef<View>(null);
+  const card = useRef<ViewInstance>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
