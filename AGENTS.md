@@ -37,6 +37,14 @@ Run it before finishing any change under `backend/`, next to
 proven otherwise: fix the code, do not loosen the test. Test dependencies live
 in `backend/requirements-dev.txt`.
 
+# Code review before merge
+
+Codex reviews every pull request on GitHub automatically (ChatGPT Settings >
+Code Review > s3qn/shadowing-app: Automatic review on, All PRs). If no review
+shows up a few minutes after the PR opens, comment `@codex review`. Answer or
+fix each Codex finding before merging, and never merge a PR Codex has not
+reviewed.
+
 # Rules and what enforces them
 
 `npm run check:rules` runs locally and in CI (`.github/workflows/check-rules.yml`).
