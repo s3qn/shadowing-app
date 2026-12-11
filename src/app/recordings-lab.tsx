@@ -8,6 +8,7 @@ import { PrismButton } from '@/components/prism/prism-button';
 import { EmptyState, ErrorState, LoadingBlock } from '@/components/state-blocks';
 import { Spacing, tide } from '@/constants/theme';
 import { asrAudioSource, type AsrEntry, type AsrLabel, labelAsr, listAsr } from '@/lib/api-review';
+import { startPlayback, useSessionPlayer } from '@/lib/audio-mode';
 
 // Dev tool, English only: kept here instead of in the ten app locales.
 const LABELS: { key: AsrLabel; text: string }[] = [
@@ -36,6 +37,7 @@ export default function RecordingsLabScreen() {
   const [playingId, setPlayingId] = useState<string | null>(null);
   // One player for the screen, source swapped per take.
   const player = useAudioPlayer(null);
+  useSessionPlayer(player);
   const status = useAudioPlayerStatus(player);
   const playRequest = useRef(0);
   const releaseAudio = useRef<(() => void) | null>(null);
@@ -65,7 +67,7 @@ export default function RecordingsLabScreen() {
       player.replace(source.uri);
       releaseAudio.current?.();
       releaseAudio.current = source.release;
-      player.play();
+      startPlayback(player);
       setPlayingId(id);
     } catch (e) {
       if (request === playRequest.current) setError(e instanceof Error ? e.message : 'Could not play the recording.');

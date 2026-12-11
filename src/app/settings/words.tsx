@@ -16,6 +16,7 @@ import * as api from '@/lib/api';
 import { devHarmonizeError } from '@/lib/dev-simulate';
 import { useDir, useT } from '@/lib/i18n';
 import { DEFAULT_VOICE_BY_LANGUAGE, getSettingsSync } from '@/lib/settings';
+import { startPlayback, useSessionPlayer } from '@/lib/audio-mode';
 
 type Filter = 'all' | 'learning' | 'known';
 
@@ -29,6 +30,7 @@ export default function WordsScreen() {
   const [open, setOpen] = useState<api.CatchCollectionWord | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const player = useAudioPlayer(null);
+  useSessionPlayer(player);
 
   const language = getSettingsSync().learningLanguage;
   const speaker = getSettingsSync().voices[language] ?? DEFAULT_VOICE_BY_LANGUAGE[language];
@@ -48,7 +50,7 @@ export default function WordsScreen() {
 
   function hear(word: string) {
     player.replace({ uri: api.wordAudioUrl(word, speaker) });
-    player.play();
+    startPlayback(player);
   }
 
   let body;

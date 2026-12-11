@@ -49,9 +49,11 @@ export function applyPlaybackMode(): Promise<void> {
 
 /** Microphone open: a take, a calibration, a new island. Recording never runs in the background
  * (allowsBackgroundRecording stays false, so the OS pauses the recorder on its own). */
-export function applyRecordingMode(): Promise<void> {
+export async function applyRecordingMode(): Promise<void> {
   cancelAudioSessionRelease();
   recordingOpen = true;
+  if (inflight) await inflight;
+  await reenableAudio();
   return setAudioModeAsync({ ...BASE, interruptionMode: interruptionMode(), allowsRecording: true });
 }
 
@@ -78,6 +80,22 @@ let inflight: Promise<void> | null = null;
 // Set between applyRecordingMode and applyPlaybackMode: a deferred release
 // never fires into an open microphone.
 let recordingOpen = false;
+// Since expo-audio 58 (SDK 58), setIsAudioActiveAsync(false) also disables
+// audio: every play() after it is ignored on iOS until
+// setIsAudioActiveAsync(true). A release sets this flag, and the next play or
+// recording turns audio back on first.
+let audioDisabled = false;
+
+function reenableAudio(): Promise<void> | null {
+  if (!audioDisabled) return null;
+  audioDisabled = false;
+  inflight = setIsAudioActiveAsync(true)
+    .catch(() => {})
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
+}
 
 function isPlaying(player: AudioPlayer): boolean {
   try {
@@ -117,8 +135,13 @@ export function startPlayback(player: AudioPlayer): void {
       starting.delete(player);
     }
   };
-  if (inflight) void inflight.then(play);
-  else play();
+  const ready = () => {
+    const enabling = reenableAudio();
+    if (enabling) void enabling.then(play);
+    else play();
+  };
+  if (inflight) void inflight.then(ready);
+  else ready();
 }
 
 /** Use instead of player.pause(). Never throws on a player its hook already released. */
@@ -137,8 +160,8 @@ export function stopPlayback(player: AudioPlayer): void {
  * the session (and the duck) until it is deactivated, and keepAudioSessionActive
  * stops expo-audio doing that on pause, so it is done here. Deactivating also
  * pauses every player, so it is skipped while any player is playing or
- * starting (see above). The next play() or prepareToRecordAsync() reactivates
- * the session on its own.
+ * starting (see above). startPlayback() and applyRecordingMode() turn audio
+ * back on before the next play or recording (see audioDisabled).
  */
 export function releaseAudioSession(): Promise<void> {
   if (Platform.OS !== 'ios') return Promise.resolve();
@@ -146,6 +169,7 @@ export function releaseAudioSession(): Promise<void> {
   if (starting.size > 0) return Promise.resolve();
   for (const p of live) if (isPlaying(p)) return Promise.resolve();
   cancelAudioSessionRelease();
+  audioDisabled = true;
   inflight = setIsAudioActiveAsync(false)
     .catch(() => {})
     .finally(() => {
