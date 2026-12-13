@@ -2,10 +2,11 @@ import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrismButton } from '@/components/prism/prism-button';
 import { CardMorphOverlay } from '@/components/card-morph-overlay';
@@ -33,6 +34,19 @@ import { getSettings } from '@/lib/settings';
 import { startStreakReminderSync } from '@/lib/streak-reminder';
 
 SplashScreen.preventAutoHideAsync();
+
+// On iPadOS an iPhone app runs in a resizable window with rounded corners and
+// no bottom inset, so a footer button at `insets.bottom + 16` sat in the
+// corner (App Review, Guideline 4). Every screen reads its bottom inset from
+// here, so a floor on iOS keeps bottom controls clear of the window's edge.
+const MIN_BOTTOM_INSET = 24;
+
+function BottomInsetFloor({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const floored = Platform.OS === 'ios' && insets.bottom < MIN_BOTTOM_INSET;
+  const value = useMemo(() => (floored ? { ...insets, bottom: MIN_BOTTOM_INSET } : insets), [floored, insets]);
+  return <SafeAreaInsetsContext.Provider value={value}>{children}</SafeAreaInsetsContext.Provider>;
+}
 
 // Routes that are a practice session: a level-up waits until none is focused.
 const PRACTICE_ROUTES = new Set(['island/[id]', 'record', 'drive', 'video', 'podcast']);
@@ -214,6 +228,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: tide.sky[0] }}>
+      <BottomInsetFloor>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -357,6 +372,7 @@ export default function RootLayout() {
       <NoEnergyHost />
       <SupportSheetHost />
       <UpdateGate />
+      </BottomInsetFloor>
     </GestureHandlerRootView>
   );
 }
