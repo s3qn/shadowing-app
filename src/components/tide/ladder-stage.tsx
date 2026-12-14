@@ -283,7 +283,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
               </Animated.View>
               <PausedLayer paused={paused && !softPause} dimStyle={dimStyle} hintBottom={hintBottom} onResume={p.onResume} onEnd={p.onEnd} />
               {/* focus-stories D8: the word panel under the tapped word, over everything in the body. On a recording frame it clears the stop button too. */}
-              {p.word ? <WordPanelLayer p={p} wordAt={wordAt} hitRef={hitRef} onClose={closeWord} bodyW={width} bodyH={bodyH} clearBottom={hintBottom + 31 + (hasChips ? CHIPS_H : 0) + 8 + (frame === 'ready' || frame === 'recording' || frame === 'final' ? 80 : 0)} /> : null}
+              {p.word ? <WordPanelLayer p={p} wordAt={wordAt} hitRef={hitRef} onClose={closeWord} bodyW={bodyW || width} bodyH={bodyH} clearBottom={hintBottom + 31 + (hasChips ? CHIPS_H : 0) + 8 + (frame === 'ready' || frame === 'recording' || frame === 'final' ? 80 : 0)} /> : null}
             </View>
           </GestureDetector>
           {/* Stage stamp V6: the falling plate, the seal that becomes the stop button, and their rings, over the body and outside its detector. */}
