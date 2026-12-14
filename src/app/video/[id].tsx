@@ -2,7 +2,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions as useSystemWindow, View } from 'react-native';
 import type { LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from '@/lib/safe-area';
@@ -75,7 +75,9 @@ export default function VideoScreen() {
   const toggleFull = Platform.OS === 'ios' ? undefined : () => setFull((f) => !f);
   const fs = full && win.width > win.height;
   const playerSize = fs ? fullscreenPlayerSize(win) : { width: win.width, height: (win.width * 9) / 16 };
-  const width = fs ? win.width - playerSize.width : win.width;
+  // The dock spans the screen's full width beside the player, so its popovers clamp against that, not the iPad's capped column (lib/window).
+  const sysWin = useSystemWindow();
+  const dockW = sysWin.width - (fs ? playerSize.width : 0);
 
   // An iPad turns freely (see the root layout), so the screen never locks it.
   const padFree = Platform.OS === 'ios' && Platform.isPad;
@@ -787,7 +789,7 @@ export default function VideoScreen() {
             ) : null}
             <DockPopovers
               dock={dock}
-              width={width}
+              width={dockW}
               language={island?.language ?? 'ja'}
               native={island?.native ?? 'en'}
               speed={speedLive}
