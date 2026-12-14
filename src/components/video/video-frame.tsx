@@ -20,7 +20,8 @@ export function VideoFrame({
   size: { width: number; height: number };
   cannotPlay: boolean;
   full: boolean;
-  onToggleFull: () => void;
+  /** Left out where the app cannot rotate (iOS is portrait-only): no fullscreen button. */
+  onToggleFull?: () => void;
   children: ReactNode;
 }) {
   const { t } = useT();
@@ -42,22 +43,24 @@ export function VideoFrame({
   return (
     <View style={{ width: size.width, height: size.height }}>
       {children}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t(full ? 'video.exitFullscreen' : 'video.enterFullscreen')}
-        onPress={onToggleFull}
-        hitSlop={3}
-        style={({ pressed }) => [styles.fullBtn, pressed && { opacity: 0.7 }]}>
-        <SymbolView
-          name={
-            full
-              ? { ios: 'arrow.down.right.and.arrow.up.left', android: 'fullscreen_exit' }
-              : { ios: 'arrow.up.left.and.arrow.down.right', android: 'fullscreen' }
-          }
-          size={16}
-          tintColor={tide.textDim}
-        />
-      </Pressable>
+      {onToggleFull ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(full ? 'video.exitFullscreen' : 'video.enterFullscreen')}
+          onPress={onToggleFull}
+          hitSlop={3}
+          style={({ pressed }) => [styles.fullBtn, pressed && { opacity: 0.7 }]}>
+          <SymbolView
+            name={
+              full
+                ? { ios: 'arrow.down.right.and.arrow.up.left', android: 'fullscreen_exit' }
+                : { ios: 'arrow.up.left.and.arrow.down.right', android: 'fullscreen' }
+            }
+            size={16}
+            tintColor={tide.textDim}
+          />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

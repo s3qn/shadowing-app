@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useSharedValue } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area-view';
 
 import { GlassPanel, PrismButton, PrismFace, verb as verbTokens, type Verb } from '@/components/prism';
 import { BlindIcon, ReadingIcon, RepeatIcon, SearchIcon, SpeedIcon } from '@/components/tide/toolbar-icons';

@@ -3,7 +3,7 @@
     "name": "Echo Tail",
     "slug": "echo-tail",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "portrait",
     "icon": "./assets/images/app-icons/f01.png",
     "scheme": "echotail",
     "userInterfaceStyle": "automatic",

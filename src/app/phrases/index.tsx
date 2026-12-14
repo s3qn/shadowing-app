@@ -30,7 +30,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Canvas, LinearGradient, Rect, vec } from '@shopify/react-native-skia';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area-view';
 
 import { PressScale } from '@/components/press-scale';
 import { GLASS_RADIUS } from '@/components/glass-card';
