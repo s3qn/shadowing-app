@@ -66,7 +66,6 @@ export const es = {
   'guide.ranks.b3': 'Los primeros 120 XP del día llegan rápido, luego más despacio.',
   'guide.ranks.b4': 'Para encontrarlo otra vez: Inicio, tu gato, el trofeo.',
   'guide.chip.cat': 'siguiente: tu gato',
-  'guide.beta': 'La app está en beta, así que aparecerán errores.',
   'guide.beta.b2': '¿Encontraste un error o tienes una idea? Envíanosla.',
   'guide.beta.b3': 'Voz, texto o capturas de pantalla: todo sirve.',
   'guide.beta.b4': 'Ajustes, luego Reportar un error o idea.',

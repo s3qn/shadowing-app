@@ -260,7 +260,7 @@ export function GuideHost() {
         holes={tab ? [grow(tab, 0)] : []}
         hint={tab ? { x: rtl ? tab.x + tab.width - TAB_ICON_X : tab.x + TAB_ICON_X, y: tab.y + tab.height / 2, scale: TAB_RING } : undefined}
         dimOpacity={0.55}
-        bubble={{ kind: 'record', text: [t('guide.beta'), t('guide.beta.b2'), t('guide.beta.b3'), t('guide.beta.b4')], top: 300 }}
+        bubble={{ kind: 'record', text: [t('guide.beta.b2'), t('guide.beta.b3'), t('guide.beta.b4')], top: 300 }}
         onTapOutside={finishBeta}
         onSkip={skipGuide}
       />

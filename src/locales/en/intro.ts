@@ -69,7 +69,6 @@ export const en = {
   'guide.ranks.b3': 'The first 120 XP a day come fast, then slowly.',
   'guide.ranks.b4': 'Find this again: Home, your cat, the trophy.',
   'guide.chip.cat': 'next: your cat',
-  'guide.beta': 'The app is in beta, so bugs will show up.',
   'guide.beta.b2': 'Found a bug or have an idea? Send it to us.',
   'guide.beta.b3': 'Voice, text or screenshots: all work.',
   'guide.beta.b4': 'Settings, then Report a bug or idea.',

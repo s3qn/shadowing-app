@@ -66,7 +66,6 @@ export const zh = {
   'guide.ranks.b3': '每天前 120 XP 来得快，之后会慢下来。',
   'guide.ranks.b4': '想再看这里：首页，你的猫，奖杯。',
   'guide.chip.cat': '下一步：你的猫',
-  'guide.beta': '应用还在测试阶段，会有一些问题。',
   'guide.beta.b2': '发现问题或有想法？告诉我们。',
   'guide.beta.b3': '语音、文字或截图都可以。',
   'guide.beta.b4': '设置，然后“反馈问题或建议”。',
