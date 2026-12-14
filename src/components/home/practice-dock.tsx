@@ -13,7 +13,7 @@ import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from '@/lib/safe-area';
+import { useColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
 
 import { PrismButton } from '@/components/prism/prism-button';
 import { verb } from '@/constants/theme';
@@ -57,12 +57,14 @@ export function PracticeDock({
   const { t } = useT();
   const dir = useDir();
   const insets = useSafeAreaInsets();
+  // On a wide iPad window the dock keeps to the content column.
+  const column = useColumnPad();
   const label = dueCount ? `${t('home.practiceNow')} · ${dueCount}` : t('home.practiceNow');
   const idle = dueCount === 0 && !hasIslands;
   return (
     <Animated.View
       pointerEvents={hidden ? 'none' : 'box-none'}
-      style={[styles.dock, { bottom: insets.bottom + PILL_TAB_BAR_REACH + GAP_ABOVE_TABS }, style]}>
+      style={[styles.dock, { bottom: insets.bottom + PILL_TAB_BAR_REACH + GAP_ABOVE_TABS }, column > 0 && { left: 12 + column, right: 12 + column }, style]}>
       {Platform.OS === 'ios' ? <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} /> : null}
       <View style={[styles.row, dir.row]}>
         <PrismButton
