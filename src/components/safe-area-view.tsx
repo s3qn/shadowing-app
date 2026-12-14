@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View, type ViewProps } from 'react-native';
 import { type Edge } from 'react-native-safe-area-context';
 
-import { CONTENT_MAX, useColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
+import { useMeasuredColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
 
 const ALL: readonly Edge[] = ['top', 'right', 'bottom', 'left'];
 const PAD = { top: 'paddingTop', right: 'paddingRight', bottom: 'paddingBottom', left: 'paddingLeft' } as const;
@@ -16,12 +15,7 @@ const PAD = { top: 'paddingTop', right: 'paddingRight', bottom: 'paddingBottom',
  */
 export function SafeAreaView({ edges = ALL, style, onLayout, ...rest }: ViewProps & { edges?: readonly Edge[] }) {
   const insets = useSafeAreaInsets();
-  // The frame guess covers the first render; the measured width wins after it,
-  // since a sheet on iPad is narrower than the window around it.
-  const guess = useColumnPad();
-  const [measured, setMeasured] = useState<number | null>(null);
-  const padOn = useColumnPad.isPad;
-  const column = !padOn ? 0 : measured === null ? guess : Math.max(0, Math.round((measured - CONTENT_MAX) / 2));
+  const [column, measure] = useMeasuredColumnPad();
   const flat = StyleSheet.flatten(style) ?? {};
   const pad: Record<string, number> = {};
   for (const e of edges) {
@@ -40,7 +34,7 @@ export function SafeAreaView({ edges = ALL, style, onLayout, ...rest }: ViewProp
     }
   }
   const layout = (e: LayoutChangeEvent) => {
-    if (padOn) setMeasured(e.nativeEvent.layout.width);
+    measure(e);
     onLayout?.(e);
   };
   return <View style={[flat, pad]} onLayout={layout} {...rest} />;

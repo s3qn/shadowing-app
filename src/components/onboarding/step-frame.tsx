@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect } from 'react';
 import { type LayoutChangeEvent, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated, { type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
+import { useMeasuredColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
 
 import { type HeroClock } from '@/components/onboarding/hero-clock';
 import { PrismButton, type Verb } from '@/components/prism';
@@ -240,9 +240,10 @@ export function StepFrame({
   footer: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const column = useColumnPad();
+  // Measured, so a frame inside an already padded screen adds no more.
+  const [column, measure] = useMeasuredColumnPad();
   return (
-    <View style={[styles.frame, { paddingTop: insets.top + Spacing.sm, paddingHorizontal: Spacing.xl + column }]}>
+    <View onLayout={measure} style={[styles.frame, { paddingTop: insets.top + Spacing.sm, paddingHorizontal: Spacing.xl + column }]}>
       <View style={styles.topRow}>{dots ? <StepDots {...dots} /> : null}</View>
       <View style={[styles.content, fill ? styles.contentFill : null]}>{children}</View>
       {fill ? null : <View style={styles.spacer} />}
