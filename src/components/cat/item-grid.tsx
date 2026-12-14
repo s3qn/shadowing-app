@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { CosmeticArt, SHAPE_BOX } from '@/components/cat/cosmetic-layer';
@@ -8,6 +8,7 @@ import { fonts } from '@/constants/fonts';
 import { Spacing, tide, verb } from '@/constants/theme';
 import { useDir, useT } from '@/lib/i18n';
 import { itemState, type CosmeticItem, type ItemState, type Progress } from '@/lib/progression';
+import { useWindowDimensions } from '@/lib/window';
 
 const COLUMNS = 3;
 export const GAP = Spacing.sm;

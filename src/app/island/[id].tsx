@@ -11,7 +11,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, {
@@ -131,6 +130,7 @@ import { useTakeRecording } from '@/hooks/island/use-take-recording';
 import { useAutoChain } from '@/hooks/island/use-auto-chain';
 import { useLinePlayback, type TakeRecordingLinks } from '@/hooks/island/use-line-playback';
 import { useSentenceGestures } from '@/hooks/island/use-sentence-gestures';
+import { useWindowDimensions } from '@/lib/window';
 
 // languages: short code shown on the Blind dock tile and Home's language pill.
 

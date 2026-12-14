@@ -1,7 +1,7 @@
 import * as Sharing from 'expo-sharing';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { PrismButton } from '@/components/prism';
@@ -10,6 +10,7 @@ import { tide } from '@/constants/theme';
 import { useDir, useT } from '@/lib/i18n';
 import { useProgressCache } from '@/lib/progression';
 import type { ViewInstance } from 'react-native';
+import { useWindowDimensions } from '@/lib/window';
 
 /** v1.1 share, mock R4: the session's best line on the waterline card, shared as a picture. */
 export default function ShareScreen() {

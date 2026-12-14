@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { type DimensionValue, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { type DimensionValue, StyleSheet, View } from 'react-native';
 
 import { tideSkies } from '@/constants/theme';
+import { useWindowDimensions } from '@/lib/window';
 
 const [SKY_TOP, SKY_MID, SKY_BOTTOM] = tideSkies.night;
 

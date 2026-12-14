@@ -199,9 +199,12 @@ export default function RootLayout() {
     return onSessionLost(() => router.navigate('/sign-in'));
   }, [ready, router]);
 
-  // app.json is portrait-only; on Android the video screen still unlocks
-  // landscape for fullscreen, everything else stays portrait.
+  // Phones are portrait-only (app.json); on Android the video screen still
+  // unlocks landscape for fullscreen. An iPad turns freely: iPadOS draws an
+  // app locked to portrait sideways in a landscape window (App Review,
+  // Guideline 4), so the iPad gets every orientation (Info.plist ~ipad key).
   useEffect(() => {
+    if (Platform.OS === 'ios' && Platform.isPad) return;
     void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
   }, []);
 

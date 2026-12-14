@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -40,6 +40,7 @@ import { EmberGlow } from '@/components/home/ember';
 import { WEEKDAY_KEY } from '@/components/home/week-row';
 import { dayQualifies, devStreakActive, getPracticeLog, lastSevenDays } from '@/lib/practice';
 import { getSettingsSync } from '@/lib/settings';
+import { useWindowDimensions } from '@/lib/window';
 
 // BL-51, picked mock .claude/design/S4-r2.html: the session summary, the XP
 // moment and the level-up, one screen in three states. Also the "+N XP" toast.

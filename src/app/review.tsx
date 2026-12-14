@@ -2,7 +2,7 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from '@/lib/safe-area';
 import { SafeAreaView } from '@/components/safe-area-view';
@@ -31,6 +31,7 @@ import { useDir, useT } from '@/lib/i18n';
 import { prefetchIsland, prewarmIsland } from '@/lib/island-cache';
 import { peekSessionPlan } from '@/lib/plan-cache';
 import { getSettingsSync, SESSION_SIZES, sessionLanguage, type SessionSize, setSessionSize } from '@/lib/settings';
+import { useWindowDimensions } from '@/lib/window';
 
 const SIZES = SESSION_SIZES;
 const NOTE_H = 28;

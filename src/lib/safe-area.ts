@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Platform } from 'react-native';
-import { type EdgeInsets, useSafeAreaInsets as useSystemInsets } from 'react-native-safe-area-context';
+import { type EdgeInsets, useSafeAreaFrame, useSafeAreaInsets as useSystemInsets } from 'react-native-safe-area-context';
 
 // On iPadOS an iPhone app runs in a resizable window with rounded corners and
 // no bottom inset, so a footer at `insets.bottom + 16` sat in the window's
@@ -14,3 +14,19 @@ export function useSafeAreaInsets(): EdgeInsets {
   const floored = Platform.OS === 'ios' && insets.bottom < MIN_BOTTOM_INSET;
   return useMemo(() => (floored ? { ...insets, bottom: MIN_BOTTOM_INSET } : insets), [floored, insets]);
 }
+
+// A native iPad window can be far wider than any phone. Screens are laid out
+// for a phone, so on a wide window the content keeps to a centred column of at
+// most CONTENT_MAX points and the screen's background still fills the window.
+// The width is the nearest safe-area frame (a form-sheet modal has its own),
+// not the window.
+export const CONTENT_MAX = 640;
+
+/** Extra horizontal padding on each side that centres the content column. 0 on phones. */
+const IS_PAD = Platform.OS === 'ios' && Platform.isPad;
+
+export function useColumnPad(): number {
+  const frame = useSafeAreaFrame();
+  return IS_PAD ? Math.max(0, Math.round((frame.width - CONTENT_MAX) / 2)) : 0;
+}
+useColumnPad.isPad = IS_PAD;

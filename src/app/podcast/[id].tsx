@@ -3,7 +3,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from '@/lib/safe-area';
 
@@ -48,6 +48,7 @@ import { useT } from '@/lib/i18n';
 import { getLastLine, resumeLine, setLastLine } from '@/lib/last-line';
 import { TAKE_VOICE_VOLUME } from '@/lib/pass-programme';
 import { getSettingsSync } from '@/lib/settings';
+import { useWindowDimensions } from '@/lib/window';
 
 /** The track stops this far before a line's end. It has to stay above the
  * highlight's LEAD_CAP_S (0.25) so the extrapolated clock never crosses into the

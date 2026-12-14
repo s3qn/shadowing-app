@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { PrismButton } from '@/components/prism';
 import { CARD_RATIO, CardScreen, GoldText, ShareCard } from '@/components/share-card';
@@ -10,6 +10,7 @@ import { claimInvite } from '@/lib/api';
 import { refreshEnergy } from '@/lib/energy';
 import { useDir, useT } from '@/lib/i18n';
 import { getLanguage } from '@/lib/languages';
+import { useWindowDimensions } from '@/lib/window';
 
 const GRANT = 50;
 

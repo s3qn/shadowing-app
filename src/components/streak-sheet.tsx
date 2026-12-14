@@ -8,7 +8,7 @@
 
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { PrismButton } from '@/components/prism/prism-button';
 import { BottomSheet } from '@/components/sheet/bottom-sheet';
@@ -22,6 +22,7 @@ import { WeekRow } from '@/components/home/week-row';
 import { setSeenStreak, type PracticeLog } from '@/lib/practice';
 import { useProgressCache } from '@/lib/progression';
 import { buyFreezeFlow, freezeInfo } from '@/lib/streak-freeze';
+import { useWindowDimensions } from '@/lib/window';
 
 const ICE = '#9CD6FF';
 const PALE = '#FFE3A0';

@@ -1,7 +1,7 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { type LayoutChangeEvent, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { type LayoutChangeEvent, Platform, StyleSheet, Text, View } from 'react-native';
 import { type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -13,6 +13,7 @@ import { fonts } from '@/constants/fonts';
 import { Spacing, tide, verb } from '@/constants/theme';
 import { allowDeviceSession, canBypassSignIn, signInWithApple, signInWithGoogle } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
+import { useWindowDimensions } from '@/lib/window';
 
 function GoogleG() {
   return (

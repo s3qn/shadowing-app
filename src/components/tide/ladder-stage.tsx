@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from '@/lib/safe-area';
@@ -33,6 +33,7 @@ import { holdInlineXp } from '@/lib/level-up-store';
 import { revealCard } from '@/lib/content-reveal';
 import { loaderShown } from '@/lib/loading-overlay';
 import { COUNT_DROPS, COUNT_IN_BEATS, LADDER_PACING } from '@/lib/pass-programme';
+import { useWindowDimensions } from '@/lib/window';
 
 // Built to the picked mocks: scratchpad/stepbar/index.html figure A (the Stories
 // bar), scratchpad/session-layout/index.html figure 7 (Focus: a dim chevron, the

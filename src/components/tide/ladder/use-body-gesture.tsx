@@ -3,10 +3,11 @@
 // the quarter zones). The step swipe and its edge light are gone (D12): the bar and the step
 // chip change steps, the cube is its own feedback.
 import { useMemo, useState, type RefObject } from 'react';
-import { useWindowDimensions } from 'react-native';
+
 import { Gesture, type LegacyPanGesture as PanGesture } from 'react-native-gesture-handler';
 
 import type { LadderStageProps, SentenceHit } from '@/hooks/ladder/ladder-types';
+import { useWindowDimensions } from '@/lib/window';
 
 /** What the body's gestures act on: the stage's callbacks and the state that gates them. */
 export type BodyGestureOptions = {

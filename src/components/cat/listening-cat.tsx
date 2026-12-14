@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { CatAvatar } from '@/components/cat/cat-avatar';
@@ -10,6 +10,7 @@ import { useEmotionPulse } from '@/hooks/use-emotion-pulse';
 import type { Line } from '@/lib/api';
 import { useDir } from '@/lib/i18n';
 import { equippedArt, useProgressCache } from '@/lib/progression';
+import { useWindowDimensions } from '@/lib/window';
 
 // Placement. Option 1 (recommended). Option 2 is SIZE 80, BOTTOM -24, INSET 8.
 const CAT_SIZE = 64;

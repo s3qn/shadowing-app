@@ -2,7 +2,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from '@/lib/safe-area';
@@ -48,6 +48,7 @@ import { useT } from '@/lib/i18n';
 import { getLastLine, resumeLine, setLastLine } from '@/lib/last-line';
 import { getSettingsSync, TIMES_MAX } from '@/lib/settings';
 import { CC_OFF_SCRIPT, PLAYER_BRIDGE_SCRIPT, fullscreenPlayerSize, isBackChannel } from '@/lib/youtube';
+import { useWindowDimensions } from '@/lib/window';
 
 /** The video on top, the Tide scene under it: water, the current line on the waterline with tappable words, the other lines faded around it. */
 export default function VideoScreen() {
@@ -76,17 +77,21 @@ export default function VideoScreen() {
   const playerSize = fs ? fullscreenPlayerSize(win) : { width: win.width, height: (win.width * 9) / 16 };
   const width = fs ? win.width - playerSize.width : win.width;
 
+  // An iPad turns freely (see the root layout), so the screen never locks it.
+  const padFree = Platform.OS === 'ios' && Platform.isPad;
   useEffect(() => {
+    if (padFree) return;
     void ScreenOrientation.lockAsync(
       full ? ScreenOrientation.OrientationLock.LANDSCAPE : ScreenOrientation.OrientationLock.PORTRAIT_UP,
     ).catch(() => undefined);
-  }, [full]);
+  }, [full, padFree]);
 
   useEffect(
     () => () => {
+      if (padFree) return;
       void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
     },
-    [],
+    [padFree],
   );
 
   useEffect(() => {

@@ -16,7 +16,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { useIsFocused } from 'expo-router';
@@ -48,6 +47,7 @@ import { WaterCanvas } from '@/components/tide/water-canvas';
 import { isWindowed, useTranscriptWindow } from '@/components/tide/transcript-window';
 import { LineRail } from '@/components/tide/line-rail';
 import { type ContentReveal, PIECE_RISE, usePieceStyle } from '@/components/tide/use-content-reveal';
+import { useWindowDimensions } from '@/lib/window';
 
 /** Temporary kill switch for bisecting the device crash: false skips the
  * Skia canvas, the touch band with its accelerometer, and the water sim's

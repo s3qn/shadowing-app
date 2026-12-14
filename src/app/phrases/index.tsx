@@ -13,7 +13,6 @@ import {
   TextInput,
   type TextStyle,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -50,6 +49,7 @@ import { useDir, useT } from '@/lib/i18n';
 import { hasGrammar as languageHasGrammar } from '@/lib/languages';
 import { getSettingsSync, isGrammarLevel, setGrammarLevel, subscribeSettings, toIslandLanguage, toNativeLanguage } from '@/lib/settings';
 import { type Key } from '@/locales/en';
+import { useWindowDimensions } from '@/lib/window';
 
 const SIDE = 16;
 const MIC_SIZE = 44;
