@@ -61,7 +61,6 @@ export const ja = {
     '新しい島は{lang}に翻訳されます。アプリ自体はまだ{other}です。こちらも{lang}に変更しますか？すでにある島の訳はそのままです。',
 
   'settings.about.app': 'アプリ',
-  'settings.about.appFootnote': '島はこの端末に保存されています。Seanが自分の島を残すために、このIDが一度必要です。',
   'settings.about.version': 'バージョン',
   'settings.about.unknown': '不明',
   'settings.about.deviceId': '端末ID',

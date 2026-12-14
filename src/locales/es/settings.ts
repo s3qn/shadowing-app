@@ -53,7 +53,6 @@ export const es = {
   'settings.langPair.appTitle': '¿Cambiar también el idioma de la app?',
   'settings.langPair.appBody': 'Las islas nuevas se traducirán a {lang}. La app sigue en {other}. ¿Cambiarla también a {lang}? Las islas existentes conservan sus traducciones.',
   'settings.about.app': 'App',
-  'settings.about.appFootnote': 'Las islas pertenecen a este teléfono. Sean necesita este id una vez para conservar sus propias islas.',
   'settings.about.version': 'Versión',
   'settings.about.unknown': 'Desconocida',
   'settings.about.deviceId': 'ID del dispositivo',

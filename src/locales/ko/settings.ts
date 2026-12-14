@@ -61,7 +61,6 @@ export const ko = {
     '새 섬은 {lang}로 번역돼요. 앱 언어는 아직 {other}예요. 앱도 {lang}로 바꿀까요? 이미 만든 섬의 번역은 그대로 유지돼요.',
 
   'settings.about.app': '앱',
-  'settings.about.appFootnote': '섬은 이 휴대폰에 속해요. Sean이 자기 섬을 지키려면 이 ID가 한 번 필요해요.',
   'settings.about.version': '버전',
   'settings.about.unknown': '알 수 없음',
   'settings.about.deviceId': '기기 ID',

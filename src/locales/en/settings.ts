@@ -76,7 +76,6 @@ export const en = {
 
   // Settings > About.
   'settings.about.app': 'App',
-  'settings.about.appFootnote': 'Islands belong to this phone. Sean needs this id once to keep his own islands.',
   'settings.about.version': 'Version',
   'settings.about.unknown': 'Unknown',
   'settings.about.deviceId': 'Device ID',
