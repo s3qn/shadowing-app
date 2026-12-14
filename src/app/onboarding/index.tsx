@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 import { SafeAreaView } from '@/components/safe-area-view';
 
 import { LanguagePicker } from '@/components/language-picker';
@@ -204,7 +204,9 @@ export default function OnboardingScreen() {
   // The route draws no header, so the top inset is this screen's own to
   // handle: only the bottom edge comes from SafeAreaView (the same split the
   // player uses), and Skip is placed under the status bar by hand, on the
-  // same row the frame keeps for the progress dots.
+  // same row the frame keeps for the progress dots. The absolute layers sit
+  // outside that padding: Welcome adds the inset itself and the Account layer
+  // pads by it, so its footer lines up with the Get started pill.
   return (
     <View style={styles.fill}>
       <OnboardingSky />
@@ -232,7 +234,7 @@ export default function OnboardingScreen() {
         ) : null}
 
         {step === STEP_ACCOUNT || (step === STEP_WELCOME && needsAccount) ? (
-          <View style={styles.layer} pointerEvents={step === STEP_ACCOUNT ? 'auto' : 'none'}>
+          <View style={[styles.layer, { paddingBottom: insets.bottom }]} pointerEvents={step === STEP_ACCOUNT ? 'auto' : 'none'}>
             <SignInStep
               clock={needsAccount ? clock : undefined}
               travel={travel}

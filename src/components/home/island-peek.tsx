@@ -13,7 +13,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { useDownloadAction } from '@/components/home/island-menu-sheet';
 import { TIER_COLOR } from '@/components/lantern-row';

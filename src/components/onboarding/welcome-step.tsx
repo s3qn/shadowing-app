@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Skia } from '@shopify/react-native-skia';
 import { type StyleProp, StyleSheet, Text, View, type ViewStyle, useWindowDimensions } from 'react-native';
 import Animated, { type AnimatedStyle, type SharedValue, useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { StepAction, StepFrame } from '@/components/onboarding/step-frame';
 import { TAIL_BOX, TAIL_TIP, TailMark, getTailPath } from '@/components/onboarding/tail-mark';

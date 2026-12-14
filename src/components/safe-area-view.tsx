@@ -1,12 +1,14 @@
 import { StyleSheet, View, type ViewProps } from 'react-native';
-import { type Edge, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type Edge } from 'react-native-safe-area-context';
+
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 const ALL: readonly Edge[] = ['top', 'right', 'bottom', 'left'];
 const PAD = { top: 'paddingTop', right: 'paddingRight', bottom: 'paddingBottom', left: 'paddingLeft' } as const;
 
 /**
  * The library's SafeAreaView in padding mode, but fed by `useSafeAreaInsets()`
- * so it honours the root's BottomInsetFloor. The native one reads the system
+ * so it honours the bottom-inset floor in lib/safe-area. The native one reads the system
  * insets directly, which are 0 at the bottom of an iPadOS window, and left the
  * onboarding and sign-in buttons in the window's corner.
  */

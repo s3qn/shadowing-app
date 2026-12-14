@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import { SymbolView } from 'expo-symbols';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { useRepeatPause } from '@/hooks/video/use-repeat-pause';
 import YoutubePlayer, { type YoutubeIframeRef } from 'react-native-youtube-iframe';

@@ -1,7 +1,7 @@
 import { router, usePathname, useSegments } from 'expo-router';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { GUIDE_CHIP_ROOM, GuideLayer, type GuideHole, guideBubbleHeight } from '@/components/onboarding/guide-layer';
 import { StarterFinish } from '@/components/onboarding/starter-finish';
