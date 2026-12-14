@@ -205,8 +205,8 @@ export default function OnboardingScreen() {
   // handle: only the bottom edge comes from SafeAreaView (the same split the
   // player uses), and Skip is placed under the status bar by hand, on the
   // same row the frame keeps for the progress dots. The absolute layers sit
-  // outside that padding: Welcome adds the inset itself and the Account layer
-  // pads by it, so its footer lines up with the Get started pill.
+  // outside that padding, so both pad by the bottom inset themselves and the
+  // Get started pill lands on the Account step's first button.
   return (
     <View style={styles.fill}>
       <OnboardingSky />
@@ -228,7 +228,7 @@ export default function OnboardingScreen() {
             hand-off is done. Each sits in its own slot, so the welcome
             unmounting never remounts the Account step. */}
         {step === STEP_WELCOME ? (
-          <View style={styles.layer}>
+          <View style={[styles.layer, { paddingBottom: insets.bottom }]}>
             <WelcomeStep tk={clock.tk} tapT={clock.tapT} travel={travel} reduced={reduced} onPress={clock.press} />
           </View>
         ) : null}
