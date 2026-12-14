@@ -226,6 +226,9 @@ export default function RootLayout() {
           headerTitleStyle: { fontWeight: '600' },
           ...dir.headerSides,
           contentStyle: { backgroundColor: tide.sky[0] },
+          // Every screen is dark. On a full-screen iPad window the screen's
+          // own style draws the clock and battery, so name it here too.
+          statusBarStyle: 'light',
         }}>
         {/* title names the back button the next screen shows, even though
             this screen's own header is hidden: without it iOS falls back to
