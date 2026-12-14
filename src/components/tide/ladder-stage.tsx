@@ -70,6 +70,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
   const { width } = useWindowDimensions();
   const [h, setH] = useState(0);
   const [bodyH, setBodyH] = useState(0);
+  const [bodyW, setBodyW] = useState(0);
   const frame = frameOf(p);
   const vis = useMemo(() => (p.finalOn ? [0, 1, 2, 3, FINAL, COMPARE] : [0, 1, 2, 3, COMPARE]), [p.finalOn]);
   const cur = Math.max(0, vis.indexOf(stepOf(p, frame)));
@@ -158,7 +159,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
   const drops = counting && vis[cur] === 0;
   // The words wait for the impact through a drops count, so a tap where they will be is a body tap (middle: pause),
   // never a word: the hit test sees no boxes until the count ends, as for hidden text.
-  const { gesture } = useBodyGesture({ stopOnce, onRecord, onPause, onSkip, onPrev, onJump, isRecording, textHidden: textHidden || drops, waiting, paused, setPeek, cube: cube.pan, hitTestRef: hitRef, wordAt, onWord: p.word ? setWordAt : undefined, onResume });
+  const { gesture } = useBodyGesture({ stopOnce, onRecord, onPause, onSkip, onPrev, onJump, isRecording, textHidden: textHidden || drops, waiting, paused, setPeek, cube: cube.pan, hitTestRef: hitRef, wordAt, onWord: p.word ? setWordAt : undefined, onResume, bodyW });
   const { countP, cueOn, tk, shown, prev, sameLine } = useCountClock({ counting, countRun: countRun.n, countMs: sweepMs, drops, leadMs: announceMs, beatMs: pacing.beatMs, paused, lineIndex: p.lineIndex ?? 0 });
   // The caption: "Sentence n of m" on the first count and on the same line again, "Next sentence · n of m" once the
   // line changed. Its text commits 200ms after a count starts, once a count cut mid-way has run back out of view
@@ -259,7 +260,10 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
           {/* Stage stamp V6: the band under the bar where the label row was. The parked chip sits on its centre line. */}
           <View style={styles.band} onLayout={(e) => setChipY(Math.round(e.nativeEvent.layout.y) + 9)} />
           <GestureDetector gesture={gesture}>
-            <View style={styles.body} onLayout={(e) => setBodyH(Math.round(e.nativeEvent.layout.height) || 0)}>
+            <View style={styles.body} onLayout={(e) => {
+              setBodyH(Math.round(e.nativeEvent.layout.height) || 0);
+              setBodyW(Math.round(e.nativeEvent.layout.width) || 0);
+            }}>
               <Animated.View style={[styles.centre, leaveStyle]}>
                 {/* The sentence's top edge, for the drops' height. */}
                 <View style={styles.marker} onLayout={(e) => setSentTop(Math.round(e.nativeEvent.layout.y))} />
