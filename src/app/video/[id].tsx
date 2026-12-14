@@ -2,10 +2,11 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import { SymbolView } from 'expo-symbols';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
+import { SafeAreaView } from '@/components/safe-area-view';
 import { useRepeatPause } from '@/hooks/video/use-repeat-pause';
 import YoutubePlayer, { type YoutubeIframeRef } from 'react-native-youtube-iframe';
 
@@ -69,6 +70,8 @@ export default function VideoScreen() {
   // Fullscreen is landscape. The layout only switches once the window has
   // actually rotated, so the player is never sized from stale portrait numbers.
   const [full, setFull] = useState(false);
+  // iOS is portrait-only (an iPhone app on iPad must not draw sideways), so fullscreen is Android's.
+  const toggleFull = Platform.OS === 'ios' ? undefined : () => setFull((f) => !f);
   const fs = full && win.width > win.height;
   const playerSize = fs ? fullscreenPlayerSize(win) : { width: win.width, height: (win.width * 9) / 16 };
   const width = fs ? win.width - playerSize.width : win.width;
@@ -563,7 +566,7 @@ export default function VideoScreen() {
       <SafeAreaView edges={fs ? [] : ['bottom']} style={[styles.fill, fs && styles.row, { backgroundColor: tide.sky[0] }]}>
         <StatusBar style="light" hidden={fs} />
         <Stack.Screen options={{ title: '', headerShown: !fs, ...backHeader }} />
-        <VideoFrame videoId={preview} size={playerSize} cannotPlay={cannotPlay} full={full} onToggleFull={() => setFull((f) => !f)}>
+        <VideoFrame videoId={preview} size={playerSize} cannotPlay={cannotPlay} full={full} onToggleFull={toggleFull}>
           <YoutubePlayer
             height={playerSize.height}
             width={playerSize.width}
@@ -617,7 +620,7 @@ export default function VideoScreen() {
         <LoadingBlock />
       ) : (
         <View style={[styles.fill, fs && styles.row]}>
-          <VideoFrame videoId={video.video_id} size={playerSize} cannotPlay={cannotPlay} full={full} onToggleFull={() => setFull((f) => !f)}>
+          <VideoFrame videoId={video.video_id} size={playerSize} cannotPlay={cannotPlay} full={full} onToggleFull={toggleFull}>
             <>
           <View pointerEvents={lines.length === 0 ? 'auto' : 'none'}>
             <YoutubePlayer

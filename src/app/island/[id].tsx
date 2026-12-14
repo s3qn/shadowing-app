@@ -21,7 +21,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
+import { SafeAreaView } from '@/components/safe-area-view';
 
 import { PassHelpSheet } from '@/components/tide/pass-help-sheet';
 import { IslandMenuSheet } from '@/components/tide/island-menu-sheet';

@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area-view';
 
 import { CatConstellation } from '@/components/cat-constellation';
 import { useClosePillOptions } from '@/components/header-close-pill';

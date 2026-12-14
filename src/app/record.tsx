@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import type { LegacyScrollView as GestureScrollView } from 'react-native-gesture-handler';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area-view';
 
 import { CatConstellation } from '@/components/cat-constellation';
 import { LevelBars } from '@/components/level-bars';

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect } from 'react';
 import { type LayoutChangeEvent, type StyleProp, StyleSheet, Text, View, type ViewStyle, useWindowDimensions } from 'react-native';
 import Animated, { type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { type HeroClock } from '@/components/onboarding/hero-clock';
 import { PrismButton, type Verb } from '@/components/prism';

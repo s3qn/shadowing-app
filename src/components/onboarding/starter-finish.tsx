@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Easing, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { CatAvatar } from '@/components/cat/cat-avatar';
 import { OnboardingSky } from '@/components/onboarding/onboarding-sky';

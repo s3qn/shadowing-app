@@ -199,8 +199,8 @@ export default function RootLayout() {
     return onSessionLost(() => router.navigate('/sign-in'));
   }, [ready, router]);
 
-  // app.json allows every orientation so the video screen can go landscape;
-  // everything else stays portrait.
+  // app.json is portrait-only; on Android the video screen still unlocks
+  // landscape for fullscreen, everything else stays portrait.
   useEffect(() => {
     void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
   }, []);

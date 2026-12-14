@@ -16,7 +16,7 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
 } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area-view';
 
 import { AddIslandSheet } from '@/components/add-island-sheet';
 import { IslandMenuSheet, type IslandMenuHandle } from '@/components/home/island-menu-sheet';
