@@ -657,80 +657,83 @@ export default function PhrasesScreen() {
               </View>
             </PillTrayShell>
           </View>
-          <GestureDetector gesture={deck}>
-            <Animated.View style={[styles.deck, { width: pageW + stride, gap: stride - pageW }, deckStyle]}>
-              {/* The page ends 34 in for the rail; the topic tiles have no rail, so they run on to a SIDE margin like the left. */}
-              <View style={{ width: pageW }}>
-                <View style={{ flex: 1, width: pageW + PAGE_INSET - 2 * SIDE }}>{topicList}</View>
-              </View>
-              <View style={{ width: pageW }}>
-                {!shown ? (
-                  <LoadingBlock />
-                ) : (
-                  <FlatList
-                    ref={gridRef}
-                    style={styles.fill}
-                    contentContainerStyle={[
-                      styles.list,
-                      styles.listDeck,
-                      styles.grid,
-                      dir.rtl ? { paddingLeft: RAIL_ROOM } : { paddingRight: RAIL_ROOM },
-                    ]}
-                    columnWrapperStyle={styles.gridRow}
-                    numColumns={2}
-                    data={grid ?? undefined}
-                    keyExtractor={grammarKey}
-                    renderItem={renderPoint}
-                    getItemLayout={grammarRow}
-                    windowSize={5}
-                    initialNumToRender={8}
-                    removeClippedSubviews
-                    contentOffset={{ x: 0, y: SEARCH_HIDE }}
-                    keyboardDismissMode="on-drag"
-                    keyboardShouldPersistTaps="handled"
-                    ListHeaderComponent={
-                      <View style={styles.searchHead}>
-                        <View style={[styles.search, dir.row, dir.rtl && styles.searchRtl]}>
-                          <View style={styles.searchIcon} pointerEvents="none">
-                            <SearchIcon color={tide.text} size={18} />
+          {/* Clips the deck to the content column, so on a wide iPad the other side stays hidden. */}
+          <View style={styles.deckClip}>
+            <GestureDetector gesture={deck}>
+              <Animated.View style={[styles.deck, { width: pageW + stride, gap: stride - pageW }, deckStyle]}>
+                {/* The page ends 34 in for the rail; the topic tiles have no rail, so they run on to a SIDE margin like the left. */}
+                <View style={{ width: pageW }}>
+                  <View style={{ flex: 1, width: pageW + PAGE_INSET - 2 * SIDE }}>{topicList}</View>
+                </View>
+                <View style={{ width: pageW }}>
+                  {!shown ? (
+                    <LoadingBlock />
+                  ) : (
+                    <FlatList
+                      ref={gridRef}
+                      style={styles.fill}
+                      contentContainerStyle={[
+                        styles.list,
+                        styles.listDeck,
+                        styles.grid,
+                        dir.rtl ? { paddingLeft: RAIL_ROOM } : { paddingRight: RAIL_ROOM },
+                      ]}
+                      columnWrapperStyle={styles.gridRow}
+                      numColumns={2}
+                      data={grid ?? undefined}
+                      keyExtractor={grammarKey}
+                      renderItem={renderPoint}
+                      getItemLayout={grammarRow}
+                      windowSize={5}
+                      initialNumToRender={8}
+                      removeClippedSubviews
+                      contentOffset={{ x: 0, y: SEARCH_HIDE }}
+                      keyboardDismissMode="on-drag"
+                      keyboardShouldPersistTaps="handled"
+                      ListHeaderComponent={
+                        <View style={styles.searchHead}>
+                          <View style={[styles.search, dir.row, dir.rtl && styles.searchRtl]}>
+                            <View style={styles.searchIcon} pointerEvents="none">
+                              <SearchIcon color={tide.text} size={18} />
+                            </View>
+                            <TextInput
+                              value={query}
+                              onChangeText={setQuery}
+                              placeholder={t('phrases.grammarSearch')}
+                              placeholderTextColor={tide.textDim}
+                              autoCorrect={false}
+                              returnKeyType="search"
+                              style={[styles.searchInput, dir.text]}
+                            />
+                            {query ? (
+                              <Pressable
+                                onPress={() => setQuery('')}
+                                hitSlop={10}
+                                style={styles.searchClear}
+                                accessibilityRole="button"
+                                accessibilityLabel={t('phrases.grammarSearchClear')}>
+                                <SymbolView
+                                  name={{ ios: 'xmark', android: 'close' }}
+                                  size={13}
+                                  weight="bold"
+                                  tintColor={tide.textDim}
+                                />
+                              </Pressable>
+                            ) : null}
                           </View>
-                          <TextInput
-                            value={query}
-                            onChangeText={setQuery}
-                            placeholder={t('phrases.grammarSearch')}
-                            placeholderTextColor={tide.textDim}
-                            autoCorrect={false}
-                            returnKeyType="search"
-                            style={[styles.searchInput, dir.text]}
-                          />
-                          {query ? (
-                            <Pressable
-                              onPress={() => setQuery('')}
-                              hitSlop={10}
-                              style={styles.searchClear}
-                              accessibilityRole="button"
-                              accessibilityLabel={t('phrases.grammarSearchClear')}>
-                              <SymbolView
-                                name={{ ios: 'xmark', android: 'close' }}
-                                size={13}
-                                weight="bold"
-                                tintColor={tide.textDim}
-                              />
-                            </Pressable>
-                          ) : null}
                         </View>
-                      </View>
-                    }
-                    ListEmptyComponent={
-                      q && found ? (
-                        <Text style={[styles.hint, styles.centerText]}>{t('phrases.grammarNoMatch')}</Text>
-                      ) : undefined
-                    }
-                  />
-                )}
-              </View>
-            </Animated.View>
-          </GestureDetector>
+                      }
+                      ListEmptyComponent={
+                        q && found ? (
+                          <Text style={[styles.hint, styles.centerText]}>{t('phrases.grammarNoMatch')}</Text>
+                        ) : undefined
+                      }
+                    />
+                  )}
+                </View>
+              </Animated.View>
+            </GestureDetector>
+          </View>
           <BottomFade />
           {pillBox && deckH > 0 ? (
             <LevelRail
@@ -796,6 +799,7 @@ const styles = StyleSheet.create({
   tabs: { alignItems: 'center', marginTop: Spacing.sm },
   tabsWrap: { alignSelf: 'center' },
   tabsRow: { flexDirection: 'row', gap: Spacing.sm },
+  deckClip: { flex: 1, overflow: 'hidden' },
   deck: { flex: 1, flexDirection: 'row', marginLeft: SIDE },
   // GR3-2 .cc.lv
   lvl: {

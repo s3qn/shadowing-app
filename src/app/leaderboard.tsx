@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, View, type ListViewToken } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from '@/lib/safe-area';
+import { useColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
 
 import { CatAvatar } from '@/components/cat/cat-avatar';
 import { GOLD, LeaderboardRow, ROW_H, type EquippedIds } from '@/components/cat/leaderboard-row';
@@ -33,6 +33,8 @@ export default function LeaderboardScreen() {
   const dir = useDir();
   const sky = useSkyStyle();
   const insets = useSafeAreaInsets();
+  // On a wide iPad window the page keeps to the centred content column.
+  const column = useColumnPad();
   const router = useRouter();
   const openProfile = useCallback((username: string) => router.push({ pathname: '/profile/[username]', params: { username } }), [router]);
   const { progress, catalog } = useProgress();
@@ -228,7 +230,7 @@ export default function LeaderboardScreen() {
   }
 
   return (
-    <View style={[styles.fill, { backgroundColor: sky.top }]}>
+    <View style={[styles.fill, { backgroundColor: sky.top, paddingHorizontal: column }]}>
       <View style={[StyleSheet.absoluteFill, sky.from]} />
       <Animated.View style={[StyleSheet.absoluteFill, sky.to, sky.fadeStyle]} />
       <View style={styles.tabs}>
@@ -244,7 +246,7 @@ export default function LeaderboardScreen() {
       {body}
       {/* During the guide's ranks step the pin stays up so the cat can point at "you". */}
       {meInList && me && me.username && (!meVisible || ranks) ? (
-        <View ref={week ? undefined : meAnchor.ref} onLayout={week ? undefined : meAnchor.onLayout} collapsable={false} style={[styles.pin, { bottom: insets.bottom + Spacing.sm }]}>
+        <View ref={week ? undefined : meAnchor.ref} onLayout={week ? undefined : meAnchor.onLayout} collapsable={false} style={[styles.pin, { bottom: insets.bottom + Spacing.sm }, column > 0 && { left: Spacing.lg + column, right: Spacing.lg + column }]}>
           <LeaderboardRow
             key={tab}
             rank={myRank as number}

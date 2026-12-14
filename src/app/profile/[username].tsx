@@ -2,7 +2,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from '@/lib/safe-area';
+import { useColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
 
 import { CatAvatar } from '@/components/cat/cat-avatar';
 import { ItemDisc } from '@/components/cat/item-grid';
@@ -136,6 +136,8 @@ export default function ProfileScreen() {
   const dir = useDir();
   const sky = useSkyStyle();
   const insets = useSafeAreaInsets();
+  // On a wide iPad window the page keeps to the centred content column.
+  const column = useColumnPad();
   const { catalog, progress, listenedHours } = useProgress();
   const { username } = useLocalSearchParams<{ username: string }>();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -310,7 +312,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <View style={[styles.fill, { backgroundColor: sky.top }]}>
+    <View style={[styles.fill, { backgroundColor: sky.top, paddingHorizontal: column }]}>
       <Stack.Screen options={{ title: `@${username}` }} />
       <View style={[StyleSheet.absoluteFill, sky.from]} />
       <Animated.View style={[StyleSheet.absoluteFill, sky.to, sky.fadeStyle]} />
