@@ -1,6 +1,6 @@
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import { BackHandler, type View } from 'react-native';
+import { BackHandler, Dimensions, type View } from 'react-native';
 
 import { progressNow, type Progress } from '@/lib/progression';
 import { type GuideStep, getSettingsSync, setGuideStep as saveStep, subscribeSettings } from '@/lib/settings';
@@ -108,6 +108,20 @@ export function useGuideAnchor(key: GuideKey, active: boolean) {
       setGuideAnchor(key, null);
     };
   }, [key, active, measure]);
+  // Turning an iPad moves a control in the window without changing its own layout,
+  // so onLayout never fires: measure again once the new window size has settled.
+  useEffect(() => {
+    if (!active) return;
+    let id: ReturnType<typeof setTimeout> | undefined;
+    const sub = Dimensions.addEventListener('change', () => {
+      clearTimeout(id);
+      id = setTimeout(() => measure(), 350);
+    });
+    return () => {
+      clearTimeout(id);
+      sub.remove();
+    };
+  }, [active, measure]);
   return { ref, onLayout: () => measure() };
 }
 
