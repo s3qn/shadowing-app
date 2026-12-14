@@ -53,7 +53,6 @@ export const de = {
   'settings.langPair.appTitle': 'App-Sprache auch ändern?',
   'settings.langPair.appBody': 'Neue Inseln werden auf {lang} übersetzt. Die App selbst ist noch auf {other}. Auch auf {lang} umstellen? Bestehende Inseln behalten ihre Übersetzungen.',
   'settings.about.app': 'App',
-  'settings.about.appFootnote': 'Inseln gehören zu diesem Gerät. Sean braucht diese ID einmal, um seine eigenen Inseln zu behalten.',
   'settings.about.version': 'Version',
   'settings.about.unknown': 'Unbekannt',
   'settings.about.deviceId': 'Geräte-ID',
