@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions as useSystemWindow, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from '@/lib/safe-area';
@@ -71,6 +71,10 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
   const [h, setH] = useState(0);
   const [bodyH, setBodyH] = useState(0);
   const [bodyW, setBodyW] = useState(0);
+  // The stage spans the whole window; `width` is the iPad's capped column (lib/window), for content only.
+  // Things placed in stage or body coordinates (the cube, the stamp, the step list, the word panel) use the stage's own width.
+  const sysWin = useSystemWindow();
+  const stageW = bodyW || sysWin.width;
   const frame = frameOf(p);
   const vis = useMemo(() => (p.finalOn ? [0, 1, 2, 3, FINAL, COMPARE] : [0, 1, 2, 3, COMPARE]), [p.finalOn]);
   const cur = Math.max(0, vis.indexOf(stepOf(p, frame)));
@@ -141,7 +145,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
     [isRecording, stopOnce, last, onSkip, nextStep, onJump, onFinal],
   );
   // focus-stories D3/D4: the cube's pan and its finger-driven x, raced against the hold and the tap.
-  const cube = useCubePan({ width, neighbours: p.neighbours, onHop: p.onHop, noMotion });
+  const cube = useCubePan({ width: stageW, neighbours: p.neighbours, onHop: p.onHop, noMotion });
   // The count-in starts with the hint's "get ready": the announce, then the beats. The sentence dims
   // as the announce starts and the band sweeps once over the announce and all the beats, so the
   // count-in lasts as long as before. The phase alone decides it: the first frame of a stage that
@@ -240,7 +244,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
       ]}>
       <Animated.View style={[styles.fill, gateStyle]}>
         {/* focus-stories D4: the cube turns this whole tree to a neighbour island. */}
-        <CubeStage cubeX={cube.cubeX} sides={cube.sides} width={width} neighbours={p.neighbours} noMotion={noMotion} sky={<StageSky />}>
+        <CubeStage cubeX={cube.cubeX} sides={cube.sides} width={stageW} neighbours={p.neighbours} noMotion={noMotion} sky={<StageSky />}>
           {/* Mock 7 `.hdr`: the dim chevron (End) at the start, `?` at the end, no title. */}
           <View style={[styles.top, dir.row]}>
             {ownsHeader ? (
@@ -283,7 +287,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
               </Animated.View>
               <PausedLayer paused={paused && !softPause} dimStyle={dimStyle} hintBottom={hintBottom} onResume={p.onResume} onEnd={p.onEnd} />
               {/* focus-stories D8: the word panel under the tapped word, over everything in the body. On a recording frame it clears the stop button too. */}
-              {p.word ? <WordPanelLayer p={p} wordAt={wordAt} hitRef={hitRef} onClose={closeWord} bodyW={bodyW || width} bodyH={bodyH} clearBottom={hintBottom + 31 + (hasChips ? CHIPS_H : 0) + 8 + (frame === 'ready' || frame === 'recording' || frame === 'final' ? 80 : 0)} /> : null}
+              {p.word ? <WordPanelLayer p={p} wordAt={wordAt} hitRef={hitRef} onClose={closeWord} bodyW={stageW} bodyH={bodyH} clearBottom={hintBottom + 31 + (hasChips ? CHIPS_H : 0) + 8 + (frame === 'ready' || frame === 'recording' || frame === 'final' ? 80 : 0)} /> : null}
             </View>
           </GestureDetector>
           {/* Stage stamp V6: the falling plate, the seal that becomes the stop button, and their rings, over the body and outside its detector. */}
@@ -299,7 +303,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
             stopOnce={stopOnce}
             setStopped={setStopped}
             onRecord={onRecord}
-            width={width}
+            width={stageW}
             hintBottom={hintBottom}
             chipY={chipY}
             still={still}
@@ -319,7 +323,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
         cur={cur}
         anchorX={stepList ?? 0}
         anchorTop={h - (hintBottom + 31) - CHIPS_H}
-        parentWidth={width}
+        parentWidth={stageW}
         onPick={(s) => {
           jumpStep(onJump, onFinal, s);
           setStepList(null);
