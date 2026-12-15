@@ -27,7 +27,7 @@ export function VideoFrame({
   const { t } = useT();
   if (cannotPlay) {
     return (
-      <View style={[styles.center, { width: size.width, height: size.height, flex: 0 }]}>
+      <View style={[styles.center, { width: size.width, height: size.height, flex: 0 }, !full && styles.centred]}>
         <Text style={styles.hint}>{t('video.cannotPlay')}</Text>
         <PrismButton
           shape="pill"
@@ -41,7 +41,7 @@ export function VideoFrame({
     );
   }
   return (
-    <View style={{ width: size.width, height: size.height }}>
+    <View style={[{ width: size.width, height: size.height }, !full && styles.centred]}>
       {children}
       {onToggleFull ? (
         <Pressable
@@ -66,6 +66,8 @@ export function VideoFrame({
 }
 
 const styles = StyleSheet.create({
+  // On iPad the player keeps the column width; centre it in the window.
+  centred: { alignSelf: 'center' },
   fullBtn: {
     position: 'absolute',
     top: 8,
