@@ -13,7 +13,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { BackGlyph } from '@/components/island/player-header';
 import { PlayerTitle } from '@/components/tide/player-title';

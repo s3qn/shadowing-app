@@ -1,7 +1,7 @@
 import { router, usePathname, useSegments } from 'expo-router';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, useWindowDimensions } from 'react-native';
+import { CONTENT_MAX, useSafeAreaInsets } from '@/lib/safe-area';
 
 import { GUIDE_CHIP_ROOM, GuideLayer, type GuideHole, guideBubbleHeight } from '@/components/onboarding/guide-layer';
 import { StarterFinish } from '@/components/onboarding/starter-finish';
@@ -14,6 +14,9 @@ import { clearCelebration, clearLevelUp } from '@/lib/level-up-store';
 import { applyProgress, type Progress, useProgressCache } from '@/lib/progression';
 import { getSettingsSync, setBetaNoteSeen, subscribeSettings } from '@/lib/settings';
 import { prism } from '@/constants/theme';
+
+// The guide's bubble keeps to the content column on a wide iPad window (guide-layer).
+const bubbleW = (w: number) => (Platform.OS === 'ios' && Platform.isPad ? Math.min(w, CONTENT_MAX) : w);
 
 /** Home's profile card with its gap: the stats card starts right under it. */
 const HOME_PROFILE_H = 76;
@@ -138,7 +141,7 @@ export function GuideHost() {
     // bl58-easy-for-me: an empty Home shows "No islands yet" where the bubble would sit, so the bubble goes above that text.
     // With islands the island card is what the copy talks about, so the bubble sits over the stats card under the profile, clear of the sort tray and the card.
     // ET-16: with islands the bubble sits under the stats numbers, over the Practice now row and the sort tray, and ends above the island card.
-    const bh = guideBubbleHeight('welcome', screenW);
+    const bh = guideBubbleHeight('welcome', bubbleW(screenW));
     const head = a.homeHead;
     const clearStats = head ? Math.min(underStats(head.y + HOME_PROFILE_H), head.y + head.height + 16 - bh) : insets.top + 90;
     const top = a.homeEmpty ? Math.max(insets.top + 44, a.homeEmpty.y - bh - 12) : clearStats;
@@ -153,7 +156,7 @@ export function GuideHost() {
   }
   if (step === 'topics' && a.topicGrid) {
     // The cat sits flush with the bottom edge, over the last tile row that is mostly below the fold: the title, the intro line and the rows above stay readable. The chip sits under it, inside the screen.
-    const bottomTop = screenH - insets.bottom - guideBubbleHeight('welcome', screenW) + 8;
+    const bottomTop = screenH - insets.bottom - guideBubbleHeight('welcome', bubbleW(screenW)) + 8;
     return (
       <GuideLayer
         holes={[grow(a.topicGrid, 0, 22)]}
@@ -170,7 +173,7 @@ export function GuideHost() {
         holes={[grow(a.sizeRetry, 8)]}
         hint={centre(a.sizeRetry)}
         // Above the error line (two lines of 20 pt) so the cat never covers it.
-        bubble={{ kind: 'record', text: t('guide.size.offline'), top: Math.max(insets.top + 44, a.sizeRetry.y - guideBubbleHeight('record', screenW) - 24 - 56) }}
+        bubble={{ kind: 'record', text: t('guide.size.offline'), top: Math.max(insets.top + 44, a.sizeRetry.y - guideBubbleHeight('record', bubbleW(screenW)) - 24 - 56) }}
         onSkip={skipGuide}
       />
     );
@@ -257,7 +260,7 @@ export function GuideHost() {
         holes={tab ? [grow(tab, 0)] : []}
         hint={tab ? { x: rtl ? tab.x + tab.width - TAB_ICON_X : tab.x + TAB_ICON_X, y: tab.y + tab.height / 2, scale: TAB_RING } : undefined}
         dimOpacity={0.55}
-        bubble={{ kind: 'record', text: [t('guide.beta'), t('guide.beta.b2'), t('guide.beta.b3'), t('guide.beta.b4')], top: 300 }}
+        bubble={{ kind: 'record', text: [t('guide.beta.b2'), t('guide.beta.b3'), t('guide.beta.b4')], top: 300 }}
         onTapOutside={finishBeta}
         onSkip={skipGuide}
       />
@@ -342,7 +345,7 @@ function LevelUp({ onTap }: { onTap: () => void }) {
         holes={[]}
         dimOpacity={0}
         // The chip sits under the bubble, so the bubble leaves room for it above the safe area.
-        bubble={{ kind: 'levelup', text: [t('guide.levelup', { level: done.after.level }), t('guide.levelup.b2')], top: screenH - insets.bottom - guideBubbleHeight('levelup', screenW) - GUIDE_CHIP_ROOM - 12 }}
+        bubble={{ kind: 'levelup', text: [t('guide.levelup', { level: done.after.level }), t('guide.levelup.b2')], top: screenH - insets.bottom - guideBubbleHeight('levelup', bubbleW(screenW)) - GUIDE_CHIP_ROOM - 12 }}
         chip={{ text: t('guide.chip.podcast'), place: 'below' }}
         tapAnywhere={onTap}
       />

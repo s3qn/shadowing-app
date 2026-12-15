@@ -66,7 +66,6 @@ export const de = {
   'guide.ranks.b3': 'Die ersten 120 XP am Tag kommen schnell, danach langsamer.',
   'guide.ranks.b4': 'So findest du es wieder: Start, deine Katze, der Pokal.',
   'guide.chip.cat': 'als Nächstes: deine Katze',
-  'guide.beta': 'Die App ist in der Beta, also tauchen Fehler auf.',
   'guide.beta.b2': 'Fehler gefunden oder eine Idee? Schick sie uns.',
   'guide.beta.b3': 'Sprache, Text oder Screenshots: alles geht.',
   'guide.beta.b4': 'Einstellungen, dann Fehler oder Idee melden.',

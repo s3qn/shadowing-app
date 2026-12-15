@@ -65,7 +65,6 @@ export const he = {
     'איים חדשים יתורגמו ל{lang}. האפליקציה עצמה עדיין ב{other}. לשנות גם אותה ל{lang}? האיים הקיימים שומרים על התרגומים שלהם.',
 
   'settings.about.app': 'אפליקציה',
-  'settings.about.appFootnote': 'האיים שייכים למכשיר הזה. שון צריך את המזהה הזה פעם אחת כדי לשמור את האיים שלו.',
   'settings.about.version': 'גרסה',
   'settings.about.unknown': 'לא ידוע',
   'settings.about.deviceId': 'מזהה מכשיר',

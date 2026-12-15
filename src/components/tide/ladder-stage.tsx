@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions as useSystemWindow, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { StageChips } from '@/components/tide/ladder/chips';
 import { CountDrops } from '@/components/tide/ladder/count-drops';
@@ -33,6 +33,7 @@ import { holdInlineXp } from '@/lib/level-up-store';
 import { revealCard } from '@/lib/content-reveal';
 import { loaderShown } from '@/lib/loading-overlay';
 import { COUNT_DROPS, COUNT_IN_BEATS, LADDER_PACING } from '@/lib/pass-programme';
+import { useWindowDimensions } from '@/lib/window';
 
 // Built to the picked mocks: scratchpad/stepbar/index.html figure A (the Stories
 // bar), scratchpad/session-layout/index.html figure 7 (Focus: a dim chevron, the
@@ -69,6 +70,11 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
   const { width } = useWindowDimensions();
   const [h, setH] = useState(0);
   const [bodyH, setBodyH] = useState(0);
+  const [bodyW, setBodyW] = useState(0);
+  // The stage spans the whole window; `width` is the iPad's capped column (lib/window), for content only.
+  // Things placed in stage or body coordinates (the cube, the stamp, the step list, the word panel) use the stage's own width.
+  const sysWin = useSystemWindow();
+  const stageW = bodyW || sysWin.width;
   const frame = frameOf(p);
   const vis = useMemo(() => (p.finalOn ? [0, 1, 2, 3, FINAL, COMPARE] : [0, 1, 2, 3, COMPARE]), [p.finalOn]);
   const cur = Math.max(0, vis.indexOf(stepOf(p, frame)));
@@ -139,7 +145,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
     [isRecording, stopOnce, last, onSkip, nextStep, onJump, onFinal],
   );
   // focus-stories D3/D4: the cube's pan and its finger-driven x, raced against the hold and the tap.
-  const cube = useCubePan({ width, neighbours: p.neighbours, onHop: p.onHop, noMotion });
+  const cube = useCubePan({ width: stageW, neighbours: p.neighbours, onHop: p.onHop, noMotion });
   // The count-in starts with the hint's "get ready": the announce, then the beats. The sentence dims
   // as the announce starts and the band sweeps once over the announce and all the beats, so the
   // count-in lasts as long as before. The phase alone decides it: the first frame of a stage that
@@ -157,7 +163,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
   const drops = counting && vis[cur] === 0;
   // The words wait for the impact through a drops count, so a tap where they will be is a body tap (middle: pause),
   // never a word: the hit test sees no boxes until the count ends, as for hidden text.
-  const { gesture } = useBodyGesture({ stopOnce, onRecord, onPause, onSkip, onPrev, onJump, isRecording, textHidden: textHidden || drops, waiting, paused, setPeek, cube: cube.pan, hitTestRef: hitRef, wordAt, onWord: p.word ? setWordAt : undefined, onResume });
+  const { gesture } = useBodyGesture({ stopOnce, onRecord, onPause, onSkip, onPrev, onJump, isRecording, textHidden: textHidden || drops, waiting, paused, setPeek, cube: cube.pan, hitTestRef: hitRef, wordAt, onWord: p.word ? setWordAt : undefined, onResume, bodyW });
   const { countP, cueOn, tk, shown, prev, sameLine } = useCountClock({ counting, countRun: countRun.n, countMs: sweepMs, drops, leadMs: announceMs, beatMs: pacing.beatMs, paused, lineIndex: p.lineIndex ?? 0 });
   // The caption: "Sentence n of m" on the first count and on the same line again, "Next sentence · n of m" once the
   // line changed. Its text commits 200ms after a count starts, once a count cut mid-way has run back out of view
@@ -238,7 +244,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
       ]}>
       <Animated.View style={[styles.fill, gateStyle]}>
         {/* focus-stories D4: the cube turns this whole tree to a neighbour island. */}
-        <CubeStage cubeX={cube.cubeX} sides={cube.sides} width={width} neighbours={p.neighbours} noMotion={noMotion} sky={<StageSky />}>
+        <CubeStage cubeX={cube.cubeX} sides={cube.sides} width={stageW} neighbours={p.neighbours} noMotion={noMotion} sky={<StageSky />}>
           {/* Mock 7 `.hdr`: the dim chevron (End) at the start, `?` at the end, no title. */}
           <View style={[styles.top, dir.row]}>
             {ownsHeader ? (
@@ -258,7 +264,10 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
           {/* Stage stamp V6: the band under the bar where the label row was. The parked chip sits on its centre line. */}
           <View style={styles.band} onLayout={(e) => setChipY(Math.round(e.nativeEvent.layout.y) + 9)} />
           <GestureDetector gesture={gesture}>
-            <View style={styles.body} onLayout={(e) => setBodyH(Math.round(e.nativeEvent.layout.height) || 0)}>
+            <View style={styles.body} onLayout={(e) => {
+              setBodyH(Math.round(e.nativeEvent.layout.height) || 0);
+              setBodyW(Math.round(e.nativeEvent.layout.width) || 0);
+            }}>
               <Animated.View style={[styles.centre, leaveStyle]}>
                 {/* The sentence's top edge, for the drops' height. */}
                 <View style={styles.marker} onLayout={(e) => setSentTop(Math.round(e.nativeEvent.layout.y))} />
@@ -278,7 +287,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
               </Animated.View>
               <PausedLayer paused={paused && !softPause} dimStyle={dimStyle} hintBottom={hintBottom} onResume={p.onResume} onEnd={p.onEnd} />
               {/* focus-stories D8: the word panel under the tapped word, over everything in the body. On a recording frame it clears the stop button too. */}
-              {p.word ? <WordPanelLayer p={p} wordAt={wordAt} hitRef={hitRef} onClose={closeWord} bodyW={width} bodyH={bodyH} clearBottom={hintBottom + 31 + (hasChips ? CHIPS_H : 0) + 8 + (frame === 'ready' || frame === 'recording' || frame === 'final' ? 80 : 0)} /> : null}
+              {p.word ? <WordPanelLayer p={p} wordAt={wordAt} hitRef={hitRef} onClose={closeWord} bodyW={stageW} bodyH={bodyH} clearBottom={hintBottom + 31 + (hasChips ? CHIPS_H : 0) + 8 + (frame === 'ready' || frame === 'recording' || frame === 'final' ? 80 : 0)} /> : null}
             </View>
           </GestureDetector>
           {/* Stage stamp V6: the falling plate, the seal that becomes the stop button, and their rings, over the body and outside its detector. */}
@@ -294,7 +303,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
             stopOnce={stopOnce}
             setStopped={setStopped}
             onRecord={onRecord}
-            width={width}
+            width={stageW}
             hintBottom={hintBottom}
             chipY={chipY}
             still={still}
@@ -314,7 +323,7 @@ export const LadderStageView = memo(function LadderStageView({ top, ownsHeader, 
         cur={cur}
         anchorX={stepList ?? 0}
         anchorTop={h - (hintBottom + 31) - CHIPS_H}
-        parentWidth={width}
+        parentWidth={stageW}
         onPick={(s) => {
           jumpStep(onJump, onFinal, s);
           setStepList(null);

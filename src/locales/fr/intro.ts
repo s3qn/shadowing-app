@@ -66,7 +66,6 @@ export const fr = {
   'guide.ranks.b3': 'Les 120 premiers XP du jour arrivent vite, puis plus lentement.',
   'guide.ranks.b4': 'Pour le retrouver : Accueil, ton chat, le trophée.',
   'guide.chip.cat': 'ensuite : ton chat',
-  'guide.beta': 'L\'app est en bêta, des bugs vont apparaître.',
   'guide.beta.b2': 'Un bug ou une idée ? Envoie-le-nous.',
   'guide.beta.b3': 'Voix, texte ou captures d\'écran : tout marche.',
   'guide.beta.b4': 'Réglages, puis Signaler un bug ou une idée.',

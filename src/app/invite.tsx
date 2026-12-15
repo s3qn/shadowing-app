@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { PrismButton } from '@/components/prism';
 import { CARD_RATIO, CardScreen, GoldText, InviteProgress, SITE, ShareCard } from '@/components/share-card';
@@ -11,6 +11,7 @@ import { useDir, useT } from '@/lib/i18n';
 import { getLanguage } from '@/lib/languages';
 import { useProgressCache } from '@/lib/progression';
 import { getSettingsSync } from '@/lib/settings';
+import { useWindowDimensions } from '@/lib/window';
 
 /** The link a friend opens: the landing page names the inviter and the language. */
 function inviteUrl(username: string, lang: string): string {

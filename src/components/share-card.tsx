@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { forwardRef, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { StaticCat, type EquippedIds } from '@/components/cat/leaderboard-row';
 import { fonts } from '@/constants/fonts';

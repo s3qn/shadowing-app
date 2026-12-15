@@ -94,12 +94,12 @@ export function SettingsRow({
       {hasSwitch ? (
         <TideToggle value={!!switchValue} onValueChange={onSwitchChange} />
       ) : (
-        <View style={[styles.rightGroup, dir.row, (singleLineValue || fitValue) && styles.shrink, fitValue && styles.rightFit]}>
+        <View style={[styles.rightGroup, dir.row, (singleLineValue || fitValue) && styles.shrink, fitValue && styles.rightFit, !singleLineValue && !fitValue && styles.rightWrap]}>
           {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
           {value ? (
             <Text
               {...dir.words.props}
-              style={[styles.value, { color: tide.textDim }, dir.text, dir.words.style, (singleLineValue || fitValue) && styles.shrink, fitValue && styles.valueFit, fitValue && { textAlign: dir.rtl ? 'left' : 'right' }]}
+              style={[styles.value, { color: tide.textDim }, dir.text, dir.words.style, (singleLineValue || fitValue) && styles.shrink, fitValue && styles.valueFit, !singleLineValue && styles.shrink, !singleLineValue && { textAlign: dir.rtl ? 'left' : 'right' }]}
               numberOfLines={singleLineValue || fitValue ? 1 : undefined}
               ellipsizeMode={fitValue ? 'tail' : singleLineValue ? 'middle' : undefined}>
               {value}
@@ -219,6 +219,9 @@ const styles = StyleSheet.create({
   leadFit: { flexShrink: 0, minWidth: '40%' },
   rightFit: { flex: 1, justifyContent: 'flex-end' },
   valueFit: { flexShrink: 1 },
+  // A long value on a narrow phone wraps on its side of the row instead of
+  // pushing into the label; the label keeps at least 40% of the row.
+  rightWrap: { flexShrink: 1, maxWidth: '60%' },
   iconSlot: {
     width: 26,
     height: 26,
@@ -227,7 +230,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: 16, fontFamily: fonts.ui },
+  // Shrinks so a long label wraps instead of running under the chevron (iPhone SE).
+  label: { fontSize: 16, fontFamily: fonts.ui, flexShrink: 1 },
   rightGroup: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },
   value: { fontSize: 15, fontFamily: fonts.ui },

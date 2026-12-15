@@ -2,7 +2,7 @@
 // the body, with the count-in's grey copy and band and the Final take's blur over it.
 // Split out of ladder-stage.tsx as a pure move, no behaviour change.
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { BlurText, RubyWord } from '@/components/ruby-word';
@@ -18,6 +18,7 @@ import { fonts } from '@/constants/fonts';
 import type { LadderStageProps, SentenceHit, WordBox } from '@/hooks/ladder/ladder-types';
 import { useT } from '@/lib/i18n';
 import { kinsokuUnits } from '@/lib/kinsoku';
+import { useWindowDimensions } from '@/lib/window';
 
 /**
  * The centred sentence (mock 7 `.jp`): 36pt down to 20pt to fit the body, the

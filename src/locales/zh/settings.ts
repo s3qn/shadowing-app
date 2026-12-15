@@ -55,7 +55,6 @@ export const zh = {
   'settings.langPair.appBody':
     '新的岛会翻译成{lang}。应用本身仍然是{other}。也改成{lang}吗？已有的岛会保留原来的翻译。',
   'settings.about.app': '应用',
-  'settings.about.appFootnote': '岛属于这部手机。Sean 需要你提供一次这个编号，才能保留他自己的岛。',
   'settings.about.version': '版本',
   'settings.about.unknown': '未知',
   'settings.about.deviceId': '设备编号',

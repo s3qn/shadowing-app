@@ -26,7 +26,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CONTENT_MAX, useColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
 
 import { type GuideKind, GuideBubble } from '@/components/onboarding/guide-bubble';
 import { GuidePointer, POINTER_BOB, POINTER_H } from '@/components/onboarding/guide-pointer';
@@ -270,6 +270,7 @@ export function GuideLayer(p: GuideLayerProps) {
   const reduced = useReducedMotion();
   const { t, rtl } = useT();
   const { width: W, height: H } = useWindowDimensions();
+  const column = useColumnPad();
   const insets = useSafeAreaInsets();
   const enabled = p.enabled !== false;
 
@@ -433,10 +434,12 @@ export function GuideLayer(p: GuideLayerProps) {
   }, [stopped, progress, rmPulse, stopDip, live]);
 
   // The bubble: 60 pt narrower than the screen, on the side away from the hole.
-  const bw = Math.max(0, W - BUBBLE_SIDE);
-  const bh = guideBubbleHeight(p.bubble.kind, W);
+  // On a wide iPad window the bubble keeps to the content column.
+  const colW = column > 0 ? Math.min(W, CONTENT_MAX) : W;
+  const bw = Math.max(0, colW - BUBBLE_SIDE);
+  const bh = guideBubbleHeight(p.bubble.kind, colW);
   const lead = p.holes.filter((h) => !h.aside).reduce<GuideHole | null>((a, b) => (!a || b.y < a.y ? b : a), null);
-  const bubbleLeft = lead && lead.x > W / 2 ? 50 : 10;
+  const bubbleLeft = (W - colW) / 2 + (lead && lead.x > W / 2 ? 50 : 10);
   const bubbleTop = p.bubble.top ?? (lead ? (lead.y > 400 ? lead.y - bh - 24 : lead.y + lead.height + 22) : 300);
   const chipLeft = bubbleLeft + 0.46 * bw;
   // The chip never leaves the screen: a bubble parked at the bottom keeps it clear of the home indicator and the bottom edge.

@@ -1,7 +1,7 @@
 import { Canvas, Group, LinearGradient, Path, RadialGradient, Rect, RoundedRect, Skia, vec } from '@shopify/react-native-skia';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { CatAvatar, type CatAvatarProps } from '@/components/cat/cat-avatar';
@@ -10,6 +10,7 @@ import { BlinkEnabled } from '@/lib/cat-blink';
 import { hapticSelection } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
 import type { ViewInstance } from 'react-native';
+import { useWindowDimensions } from '@/lib/window';
 
 const SLEEPY_AFTER_MS = 45_000;
 

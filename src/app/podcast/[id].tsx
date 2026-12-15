@@ -5,7 +5,7 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { CatConstellation } from '@/components/cat-constellation';
 import { useBackHeaderOptions } from '@/components/island/player-header';
@@ -83,6 +83,7 @@ export default function PodcastScreen() {
   // Starts at the Settings default speed, never a rung.
   const [rate, setRate] = useState(() => snapRate(getSettingsSync().defaultSpeed));
   const [speedLive, setSpeedLive] = useState(() => snapRate(getSettingsSync().defaultSpeed));
+  // The dock spans the whole window, so its popovers clamp against the full width, not the iPad's capped column (lib/window).
   const { width: playerW } = useWindowDimensions();
 
   const player = useAudioPlayer(null, { updateInterval: 50, keepAudioSessionActive: true });

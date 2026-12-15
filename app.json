@@ -3,7 +3,7 @@
     "name": "Echo Tail",
     "slug": "echo-tail",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "portrait",
     "icon": "./assets/images/app-icons/f01.png",
     "scheme": "echotail",
     "userInterfaceStyle": "automatic",
@@ -15,9 +15,16 @@
         "UIBackgroundModes": [
           "audio"
         ],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
       },
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "supportsTablet": true
     },
     "android": {
       "package": "build.sean.echotail",

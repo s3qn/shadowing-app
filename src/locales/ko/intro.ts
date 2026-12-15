@@ -66,7 +66,6 @@ export const ko = {
   'guide.ranks.b3': '하루 첫 120 XP는 빨리 쌓이고 그 뒤로는 천천히 쌓여요.',
   'guide.ranks.b4': '다시 보려면 홈, 내 고양이, 트로피 순서로 가요.',
   'guide.chip.cat': '다음: 내 고양이',
-  'guide.beta': '앱이 베타라서 버그가 보일 수 있어요.',
   'guide.beta.b2': '버그나 아이디어가 있나요? 저희에게 보내 주세요.',
   'guide.beta.b3': '음성, 글, 스크린샷 모두 괜찮아요.',
   'guide.beta.b4': '설정에서 버그·아이디어 보내기를 눌러요.',

@@ -14,7 +14,7 @@
 // has no title.
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { StageChips } from '@/components/tide/ladder/chips';
 import { Sentence } from '@/components/tide/ladder/sentence';

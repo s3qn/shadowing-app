@@ -1,7 +1,7 @@
 import { Canvas, LinearGradient, Rect, vec } from '@shopify/react-native-skia';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -25,6 +25,7 @@ import { prefetchSessionLines, type SessionProject } from '@/lib/api';
 import { hapticImpact, hapticSelection } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
 import { ltr } from '@/lib/bidi';
+import { useWindowDimensions } from '@/lib/window';
 
 const AnimatedScroll = Animated.createAnimatedComponent(ScrollView);
 

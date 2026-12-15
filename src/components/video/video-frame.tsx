@@ -20,13 +20,14 @@ export function VideoFrame({
   size: { width: number; height: number };
   cannotPlay: boolean;
   full: boolean;
-  onToggleFull: () => void;
+  /** Left out where the app cannot rotate (iOS is portrait-only): no fullscreen button. */
+  onToggleFull?: () => void;
   children: ReactNode;
 }) {
   const { t } = useT();
   if (cannotPlay) {
     return (
-      <View style={[styles.center, { width: size.width, height: size.height, flex: 0 }]}>
+      <View style={[styles.center, { width: size.width, height: size.height, flex: 0 }, !full && styles.centred]}>
         <Text style={styles.hint}>{t('video.cannotPlay')}</Text>
         <PrismButton
           shape="pill"
@@ -40,29 +41,33 @@ export function VideoFrame({
     );
   }
   return (
-    <View style={{ width: size.width, height: size.height }}>
+    <View style={[{ width: size.width, height: size.height }, !full && styles.centred]}>
       {children}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t(full ? 'video.exitFullscreen' : 'video.enterFullscreen')}
-        onPress={onToggleFull}
-        hitSlop={3}
-        style={({ pressed }) => [styles.fullBtn, pressed && { opacity: 0.7 }]}>
-        <SymbolView
-          name={
-            full
-              ? { ios: 'arrow.down.right.and.arrow.up.left', android: 'fullscreen_exit' }
-              : { ios: 'arrow.up.left.and.arrow.down.right', android: 'fullscreen' }
-          }
-          size={16}
-          tintColor={tide.textDim}
-        />
-      </Pressable>
+      {onToggleFull ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(full ? 'video.exitFullscreen' : 'video.enterFullscreen')}
+          onPress={onToggleFull}
+          hitSlop={3}
+          style={({ pressed }) => [styles.fullBtn, pressed && { opacity: 0.7 }]}>
+          <SymbolView
+            name={
+              full
+                ? { ios: 'arrow.down.right.and.arrow.up.left', android: 'fullscreen_exit' }
+                : { ios: 'arrow.up.left.and.arrow.down.right', android: 'fullscreen' }
+            }
+            size={16}
+            tintColor={tide.textDim}
+          />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // On iPad the player keeps the column width; centre it in the window.
+  centred: { alignSelf: 'center' },
   fullBtn: {
     position: 'absolute',
     top: 8,

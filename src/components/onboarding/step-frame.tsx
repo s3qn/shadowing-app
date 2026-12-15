@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect } from 'react';
-import { type LayoutChangeEvent, type StyleProp, StyleSheet, Text, View, type ViewStyle, useWindowDimensions } from 'react-native';
+import { type LayoutChangeEvent, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated, { type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMeasuredColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
 
 import { type HeroClock } from '@/components/onboarding/hero-clock';
 import { PrismButton, type Verb } from '@/components/prism';
@@ -10,6 +10,7 @@ import { fin } from '@/components/tide/ladder/stage-hint';
 import { fonts } from '@/constants/fonts';
 import { Spacing, prism, tide } from '@/constants/theme';
 import { useDir } from '@/lib/i18n';
+import { useWindowDimensions } from '@/lib/window';
 
 /** The row under the status bar that holds Skip (right) and, on the pass
  * steps, the progress dots (centre). Every step reserves it, so the copy
@@ -239,8 +240,10 @@ export function StepFrame({
   footer: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  // Measured, so a frame inside an already padded screen adds no more.
+  const [column, measure] = useMeasuredColumnPad();
   return (
-    <View style={[styles.frame, { paddingTop: insets.top + Spacing.sm }]}>
+    <View onLayout={measure} style={[styles.frame, { paddingTop: insets.top + Spacing.sm, paddingHorizontal: Spacing.xl + column }]}>
       <View style={styles.topRow}>{dots ? <StepDots {...dots} /> : null}</View>
       <View style={[styles.content, fill ? styles.contentFill : null]}>{children}</View>
       {fill ? null : <View style={styles.spacer} />}

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { GlassCard } from '@/components/glass-card';
 import { BottomSheet } from '@/components/sheet/bottom-sheet';
@@ -14,6 +14,7 @@ import { useBetaFeatures } from '@/lib/beta';
 import { COST_LOCKED_OPACITY, CostTag } from '@/components/energy-bolt';
 import { canAfford, gateEnergy, useEnergy, type EnergyKind } from '@/lib/energy';
 import { useDir, useT } from '@/lib/i18n';
+import { useWindowDimensions } from '@/lib/window';
 
 type Row = {
   key: string;

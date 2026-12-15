@@ -3,7 +3,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
+import { useWindowDimensions } from '@/lib/window';
 
 import { ACTION_H, ActionBar } from '@/components/cat/action-bar';
 import { CatStage, STAGE_H, WATER_H } from '@/components/cat/cat-stage';
@@ -37,6 +38,7 @@ export default function WardrobeScreen() {
   const { item: itemParam } = useLocalSearchParams<{ item?: string }>();
   const preselected = useRef(false);
   const insets = useSafeAreaInsets();
+  const { width: columnW } = useWindowDimensions();
   const { progress, catalog, error, reload, apply, listenedHours } = useProgress();
   const [slot, setSlot] = useState<Slot>('head');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -209,42 +211,45 @@ export default function WardrobeScreen() {
           )),
         }}
       />
-      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-        <CatStage equipped={equipped} preview={preview} dipKey={dipKey} gaze onCatRect={gaze.setCatRect} />
-      </View>
-      <View ref={stage.ref} onLayout={stage.onLayout} collapsable={false} pointerEvents="none" style={styles.stageBox} />
-      <View style={[styles.header, { top: Spacing.md }]}>
-        <LevelHeader level={progress.level} xpIntoLevel={progress.xp_into_level} xpToNext={progress.xp_to_next} coins={progress.coins} xpToday={progress.xp_today} xpTodayCap={progress.xp_today_cap} />
-      </View>
-      <View style={[styles.body, { paddingTop: STAGE_H + WATER_H }]}>
-        <View style={styles.gutter}>
-          <SlotTabs
-            slot={slot}
-            onChange={(s) => {
-              void hapticSelection();
-              setSlot(s);
-              setSelectedId(null);
-            }}
+      {/* On a wide iPad window the whole scene keeps to the centred content column. */}
+      <View style={[styles.column, { width: columnW }]}>
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          <CatStage equipped={equipped} preview={preview} dipKey={dipKey} gaze onCatRect={gaze.setCatRect} />
+        </View>
+        <View ref={stage.ref} onLayout={stage.onLayout} collapsable={false} pointerEvents="none" style={styles.stageBox} />
+        <View style={[styles.header, { top: Spacing.md }]}>
+          <LevelHeader level={progress.level} xpIntoLevel={progress.xp_into_level} xpToNext={progress.xp_to_next} coins={progress.coins} xpToday={progress.xp_today} xpTodayCap={progress.xp_today_cap} />
+        </View>
+        <View style={[styles.body, { paddingTop: STAGE_H + WATER_H }]}>
+          <View style={styles.gutter}>
+            <SlotTabs
+              slot={slot}
+              onChange={(s) => {
+                void hapticSelection();
+                setSlot(s);
+                setSelectedId(null);
+              }}
+            />
+          </View>
+          {/* With a hint the grid ends above it, so the hint has its own line and never draws over a row. */}
+          <View style={[styles.grid, { paddingHorizontal: Spacing.lg }, hint ? { marginBottom: barBottom + ACTION_H + HINT_H } : null]}>
+            <ItemGrid items={items} progress={progress} selectedId={selectedId} slotKey={slot} onSelect={onSelect} bottomPad={hint ? Spacing.sm : ACTION_H + BAR_GAP + barBottom} />
+          </View>
+        </View>
+        <View
+          pointerEvents="none"
+          style={[styles.fade, { experimental_backgroundImage: `linear-gradient(180deg, transparent, ${PAGE} 62%)` }]}
+        />
+        {hint ? <Text style={[styles.hint, { bottom: barBottom + ACTION_H + 6 }, notice ? styles.notice : null]}>{hint}</Text> : null}
+        <View style={[styles.action, { bottom: barBottom }]}>
+          <ActionBar
+            label={label}
+            price={selectedState === 'buyable' && selected && selected.price > 0 ? selected.price : undefined}
+            busy={busy}
+            disabled={selectedState === 'locked' || selectedState === 'unaffordable'}
+            onPress={() => void buy()}
           />
         </View>
-        {/* With a hint the grid ends above it, so the hint has its own line and never draws over a row. */}
-        <View style={[styles.grid, { paddingHorizontal: Spacing.lg }, hint ? { marginBottom: barBottom + ACTION_H + HINT_H } : null]}>
-          <ItemGrid items={items} progress={progress} selectedId={selectedId} slotKey={slot} onSelect={onSelect} bottomPad={hint ? Spacing.sm : ACTION_H + BAR_GAP + barBottom} />
-        </View>
-      </View>
-      <View
-        pointerEvents="none"
-        style={[styles.fade, { experimental_backgroundImage: `linear-gradient(180deg, transparent, ${PAGE} 62%)` }]}
-      />
-      {hint ? <Text style={[styles.hint, { bottom: barBottom + ACTION_H + 6 }, notice ? styles.notice : null]}>{hint}</Text> : null}
-      <View style={[styles.action, { bottom: barBottom }]}>
-        <ActionBar
-          label={label}
-          price={selectedState === 'buyable' && selected && selected.price > 0 ? selected.price : undefined}
-          busy={busy}
-          disabled={selectedState === 'locked' || selectedState === 'unaffordable'}
-          onPress={() => void buy()}
-        />
       </View>
       <ItemSheet item={selected} open={sheetOpen} onClose={() => setSheetOpen(false)} progress={progress} hours={listenedHours} />
     </View>
@@ -253,6 +258,7 @@ export default function WardrobeScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: PAGE },
+  column: { flex: 1, alignSelf: 'center' },
   trophy: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center', gap: Spacing.lg },
   failed: { fontFamily: fonts.ui, fontSize: 15, color: tide.text },

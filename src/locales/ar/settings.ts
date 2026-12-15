@@ -63,7 +63,6 @@ export const ar = {
     'ستُترجم الجزر الجديدة إلى {lang}. ما زال التطبيق نفسه باللغة {other}. هل يُغيَّر إلى {lang} أيضًا؟ تحتفظ الجزر الحالية بترجماتها.',
 
   'settings.about.app': 'التطبيق',
-  'settings.about.appFootnote': `الجزر تخص هذا الهاتف. يحتاج ${isolate('Sean')} إلى هذا المعرّف مرة واحدة ليحتفظ بجزره.`,
   'settings.about.version': 'الإصدار',
   'settings.about.unknown': 'غير معروف',
   'settings.about.deviceId': 'معرّف الجهاز',

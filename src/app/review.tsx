@@ -2,9 +2,10 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useSharedValue } from 'react-native-reanimated';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useColumnPad, useSafeAreaInsets } from '@/lib/safe-area';
+import { SafeAreaView } from '@/components/safe-area-view';
 
 import { CatConstellation } from '@/components/cat-constellation';
 import { useBackHeaderOptions } from '@/components/island/player-header';
@@ -30,6 +31,7 @@ import { useDir, useT } from '@/lib/i18n';
 import { prefetchIsland, prewarmIsland } from '@/lib/island-cache';
 import { peekSessionPlan } from '@/lib/plan-cache';
 import { getSettingsSync, SESSION_SIZES, sessionLanguage, type SessionSize, setSessionSize } from '@/lib/settings';
+import { useWindowDimensions } from '@/lib/window';
 
 const SIZES = SESSION_SIZES;
 const NOTE_H = 28;
@@ -47,6 +49,8 @@ const resize = (picked: number[], n: number) => (n <= picked.length ? picked.sli
 /** One saved line, one island or one podcast at a time: the session's start screen. Practice now plays the plan through the existing players. */
 export default function ReviewScreen() {
   const { t } = useT();
+  // On a wide iPad window the page keeps to the centred content column.
+  const column = useColumnPad();
   const beta = useBetaFeatures();
   const dir = useDir();
   const router = useRouter();
@@ -324,7 +328,7 @@ export default function ReviewScreen() {
   };
 
   return (
-    <View style={[styles.fill, { backgroundColor: tide.sky[0] }]}>
+    <View style={[styles.fill, { backgroundColor: tide.sky[0], paddingHorizontal: column }]}>
       <StatusBar style="light" />
       {header}
       {

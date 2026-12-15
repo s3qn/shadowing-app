@@ -2,10 +2,11 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions as useSystemWindow, View } from 'react-native';
 import type { LegacyScrollView as ScrollView } from 'react-native-gesture-handler';
 import { SymbolView } from 'expo-symbols';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
+import { SafeAreaView } from '@/components/safe-area-view';
 import { useRepeatPause } from '@/hooks/video/use-repeat-pause';
 import YoutubePlayer, { type YoutubeIframeRef } from 'react-native-youtube-iframe';
 
@@ -47,6 +48,7 @@ import { useT } from '@/lib/i18n';
 import { getLastLine, resumeLine, setLastLine } from '@/lib/last-line';
 import { getSettingsSync, TIMES_MAX } from '@/lib/settings';
 import { CC_OFF_SCRIPT, PLAYER_BRIDGE_SCRIPT, fullscreenPlayerSize, isBackChannel } from '@/lib/youtube';
+import { useWindowDimensions } from '@/lib/window';
 
 /** The video on top, the Tide scene under it: water, the current line on the waterline with tappable words, the other lines faded around it. */
 export default function VideoScreen() {
@@ -69,21 +71,29 @@ export default function VideoScreen() {
   // Fullscreen is landscape. The layout only switches once the window has
   // actually rotated, so the player is never sized from stale portrait numbers.
   const [full, setFull] = useState(false);
+  // iOS is portrait-only (an iPhone app on iPad must not draw sideways), so fullscreen is Android's.
+  const toggleFull = Platform.OS === 'ios' ? undefined : () => setFull((f) => !f);
   const fs = full && win.width > win.height;
   const playerSize = fs ? fullscreenPlayerSize(win) : { width: win.width, height: (win.width * 9) / 16 };
-  const width = fs ? win.width - playerSize.width : win.width;
+  // The dock spans the screen's full width beside the player, so its popovers clamp against that, not the iPad's capped column (lib/window).
+  const sysWin = useSystemWindow();
+  const dockW = sysWin.width - (fs ? playerSize.width : 0);
 
+  // An iPad turns freely (see the root layout), so the screen never locks it.
+  const padFree = Platform.OS === 'ios' && Platform.isPad;
   useEffect(() => {
+    if (padFree) return;
     void ScreenOrientation.lockAsync(
       full ? ScreenOrientation.OrientationLock.LANDSCAPE : ScreenOrientation.OrientationLock.PORTRAIT_UP,
     ).catch(() => undefined);
-  }, [full]);
+  }, [full, padFree]);
 
   useEffect(
     () => () => {
+      if (padFree) return;
       void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
     },
-    [],
+    [padFree],
   );
 
   useEffect(() => {
@@ -563,7 +573,7 @@ export default function VideoScreen() {
       <SafeAreaView edges={fs ? [] : ['bottom']} style={[styles.fill, fs && styles.row, { backgroundColor: tide.sky[0] }]}>
         <StatusBar style="light" hidden={fs} />
         <Stack.Screen options={{ title: '', headerShown: !fs, ...backHeader }} />
-        <VideoFrame videoId={preview} size={playerSize} cannotPlay={cannotPlay} full={full} onToggleFull={() => setFull((f) => !f)}>
+        <VideoFrame videoId={preview} size={playerSize} cannotPlay={cannotPlay} full={full} onToggleFull={toggleFull}>
           <YoutubePlayer
             height={playerSize.height}
             width={playerSize.width}
@@ -617,7 +627,7 @@ export default function VideoScreen() {
         <LoadingBlock />
       ) : (
         <View style={[styles.fill, fs && styles.row]}>
-          <VideoFrame videoId={video.video_id} size={playerSize} cannotPlay={cannotPlay} full={full} onToggleFull={() => setFull((f) => !f)}>
+          <VideoFrame videoId={video.video_id} size={playerSize} cannotPlay={cannotPlay} full={full} onToggleFull={toggleFull}>
             <>
           <View pointerEvents={lines.length === 0 ? 'auto' : 'none'}>
             <YoutubePlayer
@@ -779,7 +789,7 @@ export default function VideoScreen() {
             ) : null}
             <DockPopovers
               dock={dock}
-              width={width}
+              width={dockW}
               language={island?.language ?? 'ja'}
               native={island?.native ?? 'en'}
               speed={speedLive}

@@ -1,7 +1,7 @@
 import { type ReactElement, memo, useRef } from 'react';
 import { useRouter } from 'expo-router';
 import { type StyleProp, StyleSheet, Text, type TextStyle, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { PressScale } from '@/components/press-scale';
 import { PrismButton } from '@/components/prism';

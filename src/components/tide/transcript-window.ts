@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, useWindowDimensions } from 'react-native';
+import { type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useWindowDimensions } from '@/lib/window';
 
 // An island with more lines than this mounts only a window of transcript
 // rows, and opens on the narrow window under the card morph. Fewer: every row.

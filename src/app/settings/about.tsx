@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area-view';
 
 import { SettingsRow, SettingsSection } from '@/components/tide/settings-row';
 import { Spacing, tide } from '@/constants/theme';
@@ -51,7 +51,7 @@ export default function AboutSettingsScreen() {
   return (
     <SafeAreaView edges={['bottom']} style={StyleSheet.flatten([styles.fill, { backgroundColor: tide.sky[0] }])}>
       <ScrollView contentContainerStyle={styles.list}>
-        <SettingsSection title={t('settings.about.app')} footnote={t('settings.about.appFootnote')}>
+        <SettingsSection title={t('settings.about.app')}>
           <SettingsRow label={t('settings.about.version')} value={version} icon={{ ios: 'info.circle', android: 'info' }} />
           <DeviceIdRow />
         </SettingsSection>

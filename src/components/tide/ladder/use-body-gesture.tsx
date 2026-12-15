@@ -34,6 +34,8 @@ export type BodyGestureOptions = {
   onWord?: (i: number | null) => void;
   /** D5/D8: release of a hold and a panel close resume the step from its start. */
   onResume?: LadderStageProps['onResume'];
+  /** D4: the body's measured width, which the quarter zones split. 0 or absent before layout: the full window width. */
+  bodyW?: number;
 };
 
 /**
@@ -43,9 +45,11 @@ export type BodyGestureOptions = {
  * hold to fail, and on web a disabled awaited handler stays UNDETERMINED, so the tap would
  * never fire; every state gate lives inside the callbacks instead.
  */
-export function useBodyGesture({ stopOnce, onRecord, onPause, onSkip, onPrev, onJump, isRecording, textHidden, waiting, paused, setPeek, cube, hitTestRef, wordAt, onWord, onResume }: BodyGestureOptions) {
-  // D4: the zones split the window width, which is the body's width.
-  const { width } = useWindowDimensions();
+export function useBodyGesture({ stopOnce, onRecord, onPause, onSkip, onPrev, onJump, isRecording, textHidden, waiting, paused, setPeek, cube, hitTestRef, wordAt, onWord, onResume, bodyW }: BodyGestureOptions) {
+  // D4: the zones split the body's own width. The system window, not the iPad's capped column
+  // (lib/window), is the fallback: the body spans the whole window, and taps come in its coordinates.
+  const win = useWindowDimensions();
+  const width = bodyW || win.width;
   // The live hold: null when none, else whether its pause was ours (the panel's pause stays on
   // release). State, not a ref: the detector swaps in the rebuilt callbacks mid-hold, so the
   // release reads what the start wrote.

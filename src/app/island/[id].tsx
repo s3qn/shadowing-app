@@ -11,7 +11,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, {
@@ -21,7 +20,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
+import { SafeAreaView } from '@/components/safe-area-view';
 
 import { PassHelpSheet } from '@/components/tide/pass-help-sheet';
 import { IslandMenuSheet } from '@/components/tide/island-menu-sheet';
@@ -130,6 +130,7 @@ import { useTakeRecording } from '@/hooks/island/use-take-recording';
 import { useAutoChain } from '@/hooks/island/use-auto-chain';
 import { useLinePlayback, type TakeRecordingLinks } from '@/hooks/island/use-line-playback';
 import { useSentenceGestures } from '@/hooks/island/use-sentence-gestures';
+import { useWindowDimensions } from '@/lib/window';
 
 // languages: short code shown on the Blind dock tile and Home's language pill.
 

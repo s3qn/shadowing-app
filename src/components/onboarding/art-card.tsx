@@ -1,7 +1,8 @@
 import { type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { withAlpha } from '@/constants/theme';
+import { useWindowDimensions } from '@/lib/window';
 
 /** The artifact's `.art` is 222pt tall in a 606pt phone body. On a real
  * screen that share of the window keeps the same proportions, with a cap so

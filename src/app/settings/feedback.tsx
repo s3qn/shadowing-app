@@ -5,7 +5,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder, u
 import { requireOptionalNativeModule } from 'expo';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area-view';
 import Animated, {
   Easing,
   useAnimatedStyle,

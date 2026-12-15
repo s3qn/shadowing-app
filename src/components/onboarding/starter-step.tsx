@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   type SharedValue,
@@ -20,6 +20,7 @@ import { fonts } from '@/constants/fonts';
 import { Spacing, tide, verb } from '@/constants/theme';
 import { useDir, useT } from '@/lib/i18n';
 import { getSettingsSync, type StarterLevel } from '@/lib/settings';
+import { useWindowDimensions } from '@/lib/window';
 
 const END = LOOP_T.end;
 /** Where the welcome art splits into the cat and the bubble (a fraction of its width). */

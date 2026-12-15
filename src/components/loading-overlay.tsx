@@ -11,7 +11,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { CAT_START_MS, CatConstellation } from '@/components/cat-constellation';
 import { PLAYER_HEADER_ROW_H } from '@/lib/card-morph';

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions as useSystemWindow, View } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -15,7 +15,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '@/lib/safe-area';
 
 import { CatAvatar } from '@/components/cat/cat-avatar';
 import { ItemDisc } from '@/components/cat/item-grid';
@@ -40,6 +40,7 @@ import { EmberGlow } from '@/components/home/ember';
 import { WEEKDAY_KEY } from '@/components/home/week-row';
 import { dayQualifies, devStreakActive, getPracticeLog, lastSevenDays } from '@/lib/practice';
 import { getSettingsSync } from '@/lib/settings';
+import { useWindowDimensions } from '@/lib/window';
 
 // BL-51, picked mock .claude/design/S4-r2.html: the session summary, the XP
 // moment and the level-up, one screen in three states. Also the "+N XP" toast.
@@ -584,7 +585,9 @@ const FLAME_H = 86;
 export function StreakUpMoment({ streak, milestone }: { streak: number; milestone: StreakMilestone | null }) {
   const { t } = useT();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  // The backdrop fills the whole window, not the iPad's capped column.
+  const win = useSystemWindow();
   const reducedMotion = useReducedMotion();
   const { progress, catalog } = useProgressCache();
   const equipped = useMemo(() => (progress && catalog ? equippedArt(progress, catalog) : {}), [progress, catalog]);
@@ -647,8 +650,8 @@ export function StreakUpMoment({ streak, milestone }: { streak: number; mileston
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Canvas style={StyleSheet.absoluteFill}>
-        <RoundedRect x={0} y={0} width={width} height={height} r={0}>
-          <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={['#070A12', '#101A2A', '#16243A']} positions={[0, 0.55, 1]} />
+        <RoundedRect x={0} y={0} width={win.width} height={win.height} r={0}>
+          <LinearGradient start={vec(0, 0)} end={vec(0, win.height)} colors={['#070A12', '#101A2A', '#16243A']} positions={[0, 0.55, 1]} />
         </RoundedRect>
       </Canvas>
       <View style={[styles.header, { marginTop: insets.top }]}>
