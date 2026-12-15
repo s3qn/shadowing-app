@@ -230,7 +230,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: 16, fontFamily: fonts.ui },
+  // Shrinks so a long label wraps instead of running under the chevron (iPhone SE).
+  label: { fontSize: 16, fontFamily: fonts.ui, flexShrink: 1 },
   rightGroup: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },
   value: { fontSize: 15, fontFamily: fonts.ui },
